@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "70 (12 Des, bayar per tanggal)";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "71 (12 Des, nota kirim-sisa-laku)";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek sama dengan Apps Script: < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -473,8 +473,14 @@
     var R = b.rincian || b, HRs = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"], hari = (R.hari || []).filter(function (h) { return !h.ket || h.ket === "sebagian"; });
     var gol = {}; hari.forEach(function (h) { gol[h.gid] = 1; }); var banyak = Object.keys(gol).length > 1;
     var t = "*NOTA PEMBAYARAN*\nPusat Jajanan Aa Jidun\n\nUntuk: " + (R.nama || U.nama) + "\nPeriode: " + tglR(b.dari, b.sampai) + "\n" + (b.id ? "No. nota: #" + b.id + (b.waktu ? " · " + tglR(b.waktu.slice(0, 10), b.waktu.slice(0, 10)) + " " + b.waktu.slice(11) : "") + "\n" : "");
-    t += "\n*Penjualan*\n" + hari.map(function (h) { var d = dOf(h.tanggal); return HRs[d.getDay()] + " " + d.getDate() + "/" + (d.getMonth() + 1) + " · " + produkPendek(h.nama, banyak) + "laku " + (h.laku == null ? 0 : h.laku) + " = " + rp(h.hak); }).join("\n");
-    t += "\nTotal penjualan: " + rp(b.penjualan);
+    // tiap hari: kirim, sisa, laku, supaya mitra bisa cocokkan sendiri dengan catatannya
+    var tk = 0, ts = 0, tl = 0;
+    t += "\n*Penjualan*\n" + hari.map(function (h) {
+      var d = dOf(h.tanggal), k = h.kirim || 0, s = h.sisa == null ? 0 : h.sisa, l = h.laku == null ? 0 : h.laku;
+      tk += k; ts += s; tl += l;
+      return HRs[d.getDay()] + " " + d.getDate() + "/" + (d.getMonth() + 1) + (banyak ? " · " + produkPendek(h.nama, true).trim() : "") + "\n   kirim " + k + ", sisa " + s + ", laku " + l + (l ? " × " + rp(Math.round(h.hak / l)) : "") + " = " + rp(h.hak);
+    }).join("\n");
+    t += "\n\nJumlah: kirim " + tk + ", sisa " + ts + ", laku " + tl + "\nTotal penjualan: " + rp(b.penjualan);
     var pot = [];
     (R.minggu || []).forEach(function (w) { if (w.pilih && w.sisa > 0) pot.push("Kresek " + tglR(w.mulai, w.jumat) + (w.jumat > b.sampai ? " (sampai " + tglR(b.sampai, b.sampai).replace(/ \d{4}$/, "") + ")" : "") + ": − " + rp(w.sisa)); });
     if (b.packaging) pot.push("Packaging: − " + rp(b.packaging));

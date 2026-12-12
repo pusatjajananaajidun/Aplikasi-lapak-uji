@@ -207,7 +207,10 @@
       var buka = S.nota === x.id, w = el("div", "nota");
       var h = '<button type="button" class="wk"><span>Nota #' + x.id + " · " + tglR(x.dari, x.sampai) + '</span><span class="v">' + rp(x.total) + ' <span class="tick">✓</span></span><span class="q">Dibayar lewat ' + esc(String(x.lewat).toLowerCase()) + " · " + esc(x.waktu.slice(8, 10) + " " + BL[+x.waktu.slice(5, 7) - 1] + " " + x.waktu.slice(11)) + '</span><span class="go">' + (buka ? "Tutup" : "Rincian ›") + "</span></button>";
       if (buka) {
-        h += '<div class="row"><span>Penjualan</span><span>' + rp(x.penjualan) + "</span></div>";
+        (x.hari || []).filter(function (d) { return !d.ket || d.ket === "sebagian"; }).forEach(function (d) {
+          h += '<div class="row"><span>' + pendek(d.tanggal) + (S.D.produk.length > 1 ? " · " + esc(produk(d.nama).replace(/ · $/, "")) : "") + ": kirim " + (d.kirim || 0) + ", sisa " + (d.sisa == null ? 0 : d.sisa) + ", laku " + (d.laku || 0) + "</span><span>" + rp(d.hak) + "</span></div>";
+        });
+        h += '<div class="row"><b>Penjualan</b><b>' + rp(x.penjualan) + "</b></div>";
         (x.minggu || []).forEach(function (m) { if (m.pilih && m.sisa > 0) h += '<div class="row minus"><span>Kresek ' + tglR(m.mulai, m.jumat) + "</span><span>" + rp(-m.sisa) + "</span></div>"; });
         if (x.packaging) h += '<div class="row minus"><span>Packaging</span><span>' + rp(-x.packaging) + "</span></div>";
         if (x.sebagian) h += '<div class="row minus"><span>Sudah dibayar sebelumnya</span><span>' + rp(-x.sebagian) + "</span></div>";
