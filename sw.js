@@ -2,7 +2,7 @@
 // Tampilan yang tersimpan dipakai dulu (cepat), lalu versi terbaru diambil diam-diam dan dipakai saat aplikasi dibuka berikutnya.
 // Data (Supabase) tidak lewat sini: permintaan ke domain lain dibiarkan langsung ke internet.
 // Nama simpanan sendiri, dan hanya simpanan versi ini yang dibersihkan, supaya tidak menghapus simpanan aplikasi lama di HP yang sama
-var AWAL = "lapak-supabase-", CACHE = AWAL + "v69";
+var AWAL = "lapak-supabase-", CACHE = AWAL + "v70";
 var FILES = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "mitra.html", "mitra.css", "mitra.js", "logo-putih.png", "panduan.html"];
 
 self.addEventListener("install", function (e) {
