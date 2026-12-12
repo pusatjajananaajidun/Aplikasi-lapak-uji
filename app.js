@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "72 (13 Des, perbaikan evaluasi)", VERSI_NO = "72";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "73 (13 Des, tombol Lunas di Rekap)", VERSI_NO = "73";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -1192,12 +1192,55 @@
     if (!x.kirim && !x.saldo) return ["off", "Tidak setor"];
     if (x.kirim && x.sisa == null) return ["bad", "Belum isi sisa"];
     var c = hitung(x);
+    // Sudah beres lewat jalur lain: ditandai lunas di Rekap, nota Bayar, atau dibayar di hari sesudahnya
+    if (x.tandaLunas) return ["ok", "Ditandai lunas ✓"];
+    if (x.nota && !/^Lunas/.test(x.status || "")) return ["ok", "Nota #" + x.nota + " ✓"];
+    if (x.lunasPada && !/^Lunas/.test(x.status || "")) return ["ok", "Lunas " + tglPendek(x.lunasPada).replace(/ \d{4}$/, "") + " ✓"];
     if (x.tipe === "transfer") return x.status === "Lunas Transfer" ? ["ok", "Ditransfer ✓"] : c.bayar > 0 ? ["tr", "Transfer"] : ["ok", "Tidak ada"];
     if (x.status === "Lunas Cash") return ["ok", c.bayar < 0 ? "Lunas kurang ✓" : "Dibayar ✓"];
     if (x.status === "Belum Bayar") return ["wt", c.bayar < 0 ? "Potong besok" : "Ditahan"];
     if (c.bayar < 0) return ["wt", "Kurang bayar"];
     if (c.bayar > 0) return ["wt", "Belum dibayar"];
     return ["ok", "Tidak ada"];
+  }
+  // Tandai lunas (owner): untuk yang sebenarnya sudah dibayar tapi tidak tercatat. Tidak mengurangi kas, bisa dibatalkan.
+  function bisaLunas() { return S.sesi && S.sesi.peran === "owner" && !S.offline; }
+  function bisaDitandai(L) { return L.filter(function (t) { return (t.s[0] === "wt" || t.s[0] === "tr") && t.c.bayar > 0 && !t.x.tandaLunas; }); }
+  function tombolLunas(t) {
+    if (!bisaLunas()) return "";
+    if (t.x.tandaLunas) return ' <button type="button" class="btn-s rk-lb" data-lb="' + t.x.tandaLunas + '">Batal</button>';
+    return bisaDitandai([t]).length ? ' <button type="button" class="btn-s rk-lt" data-lt="' + t.x.row + '">Lunas</button>' : "";
+  }
+  function kirimLunas(L) {
+    var tot = L.reduce(function (a, t) { return a + t.c.bayar; }, 0);
+    var teks = L.length === 1 ? "Tandai " + L[0].x.nama + " sudah dibayar " + rp(tot) + "?" : "Tandai " + L.length + " mitra sudah dibayar, total " + rp(tot) + "?";
+    if (!confirm(teks + "\n\nSemua utang sampai " + tglPendek(S.data.tanggal) + " dianggap lunas. Kas tidak berkurang (uangnya dianggap sudah keluar sebelumnya). Bisa dibatalkan.")) return;
+    S.muat = true; renderLatar();
+    api("lunasTandai", { tanggal: S.data.tanggal, rows: L.map(function (t) { return { row: t.x.row, jumlah: t.c.bayar }; }) }).then(function (res) {
+      S.muat = false;
+      if (sesiHabis(res)) return;
+      if (!res.ok) { toast(res.pesan || "Gagal."); renderLatar(); return; }
+      var gagal = (res.hasil || []).filter(function (h) { return !h.ok; }), ok = (res.hasil || []).length - gagal.length;
+      if (gagal.length) alert((ok ? ok + " ditandai lunas.\n\n" : "") + "Belum bisa:\n" + gagal.map(function (h) { return "• " + h.pesan; }).join("\n"));
+      else toast(ok === 1 ? "Ditandai lunas" : ok + " mitra ditandai lunas");
+      muatHari();
+    }).catch(function () { S.muat = false; toast("Tidak ada sinyal. Coba lagi."); renderLatar(); });
+  }
+  function ikatLunas(box, tampil) {
+    box.querySelectorAll("[data-lt]").forEach(function (b) { b.onclick = function () {
+      var t = tampil.filter(function (z) { return String(z.x.row) === b.dataset.lt; })[0]; if (t) kirimLunas([t]); }; });
+    var sm = box.querySelector(".rk-semua"); if (sm) sm.onclick = function () { kirimLunas(bisaDitandai(tampil)); };
+    box.querySelectorAll("[data-lb]").forEach(function (b) { b.onclick = function () {
+      var t = tampil.filter(function (z) { return String(z.x.tandaLunas) === b.dataset.lb; })[0];
+      if (!t || !confirm("Batalkan tanda lunas " + t.x.nama + "? Utangnya muncul lagi seperti sebelumnya.")) return;
+      S.muat = true; renderLatar();
+      api("lunasBatal", { id: +b.dataset.lb }).then(function (res) {
+        S.muat = false;
+        if (sesiHabis(res)) return;
+        if (!res.ok) { alert(res.pesan || "Gagal."); renderLatar(); return; }
+        toast("Tanda lunas dibatalkan"); muatHari();
+      }).catch(function () { S.muat = false; toast("Tidak ada sinyal. Coba lagi."); renderLatar(); });
+    }; });
   }
   function viewRekap(box) {
     var L = S.data.mitra.map(function (x) { return { x: x, s: statusRekap(x), c: hitung(x) }; }), n = {};
@@ -1210,9 +1253,11 @@
     if (!tampil.length) h += '<p class="hint">' + (f === "bad" ? "Semua sisa sudah diisi ✓" : f === "wt" ? "Semua sudah dibayar ✓" : "Tidak ada.") + '</p>';
     else h += '<div class="rk-tab"><table><thead><tr><th>Mitra</th><th>Kirim</th><th>Sisa</th><th>Laku</th><th>Bayar</th><th>Status</th></tr></thead><tbody>' + tampil.map(function (t) {
       var x = t.x, laku = t.c.laku;
-      return '<tr class="' + t.s[0] + '"><td><button type="button" class="rk-nm" data-rn="' + esc(x.nama) + '">' + esc(x.nama) + '</button></td><td>' + (x.kirim == null ? "–" : x.kirim) + '</td><td class="' + (t.s[0] === "bad" ? "kosong" : "") + '">' + (x.kirim && x.sisa == null ? '<input class="rk-in" data-rs="' + esc(x.nama) + '" inputmode="numeric" placeholder="?" aria-label="Sisa ' + esc(x.nama) + '">' : x.sisa == null ? "–" : x.sisa) + '</td><td>' + (laku == null ? "–" : laku) + '</td><td>' + (laku == null && x.kirim ? "–" : (t.c.bayar < 0 ? "− " : "") + Math.abs(t.c.bayar).toLocaleString("id-ID")) + '</td><td><span class="tag rk-' + t.s[0] + '">' + t.s[1] + '</span></td></tr>';
-    }).join("") + '</tbody></table></div><p class="hint">Sisa yang belum diisi bisa langsung diketik di tabel. Pencet nama mitra untuk membuka kartunya.</p>';
+      return '<tr class="' + t.s[0] + '"><td><button type="button" class="rk-nm" data-rn="' + esc(x.nama) + '">' + esc(x.nama) + '</button></td><td>' + (x.kirim == null ? "–" : x.kirim) + '</td><td class="' + (t.s[0] === "bad" ? "kosong" : "") + '">' + (x.kirim && x.sisa == null ? '<input class="rk-in" data-rs="' + esc(x.nama) + '" inputmode="numeric" placeholder="?" aria-label="Sisa ' + esc(x.nama) + '">' : x.sisa == null ? "–" : x.sisa) + '</td><td>' + (laku == null ? "–" : laku) + '</td><td>' + (laku == null && x.kirim ? "–" : (t.c.bayar < 0 ? "− " : "") + Math.abs(t.c.bayar).toLocaleString("id-ID")) + '</td><td><span class="tag rk-' + t.s[0] + '">' + t.s[1] + '</span>' + tombolLunas(t) + '</td></tr>';
+    }).join("") + '</tbody></table></div>' + (bisaLunas() && f === "wt" && bisaDitandai(tampil).length > 1 ? '<button type="button" class="btn-s rk-semua">Tandai ' + bisaDitandai(tampil).length + ' mitra di daftar ini lunas</button>' : "") +
+      '<p class="hint">Sisa yang belum diisi bisa langsung diketik di tabel. Pencet nama mitra untuk membuka kartunya.' + (bisaLunas() ? ' Pencet <b>Lunas</b> kalau mitra itu sebenarnya sudah dibayar. Ini tidak mengurangi kas, dan bisa dibatalkan.' : "") + '</p>';
     box.innerHTML = h;
+    ikatLunas(box, tampil);
     box.querySelectorAll("[data-rf]").forEach(function (b) { b.onclick = function () { RK.f = b.dataset.rf; render(); }; });
     // Belum isi sisa: ketik langsung di tabel Rekap (Enter = simpan, lanjut ke kotak berikutnya)
     box.querySelectorAll("[data-rs]").forEach(function (inp, i, semua) {
