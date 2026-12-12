@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Semua Link Aa Jidun</title>
+<meta name="theme-color" content="#FAFAF9">
+<link rel="icon" href="icon.svg?v=68">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<style>
+:root{--bg:#FAFAF9;--card:#fff;--soft:#F5F5F4;--ink:#1C1917;--muted:#57534E;--line:#E7E5E4;--brand:#E81014;--ok:#166534;--ok-soft:#F0FDF4;--warn:#92400E;--warn-soft:#FFFBEB}
+@media (prefers-color-scheme:dark){:root{--bg:#1C1917;--card:#262220;--soft:#2E2A27;--ink:#F5F5F4;--muted:#A8A29E;--line:#3F3A36;--ok:#86EFAC;--ok-soft:#142A1D;--warn:#FCD34D;--warn-soft:#2F2614}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+header{background:var(--card);border-top:4px solid var(--brand);border-bottom:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top,0px)) 16px 18px;text-align:center}
+header picture img{width:132px;display:block;margin:0 auto 10px}
+header h1{font-size:24px;font-weight:800;margin:0}
+header p{margin:4px 0 0;font-size:14.5px;color:var(--muted)}
+main{max-width:560px;margin:0 auto;padding:14px 16px 50px}
+input{font:inherit;font-size:16px;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #f0b54d;outline-offset:2px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:20px 4px 8px}
+.l{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;margin-bottom:8px;text-decoration:none;color:var(--ink)}
+.l .ic{width:40px;height:40px;border-radius:11px;background:var(--soft);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;flex:none}
+.l .ic svg{width:20px;height:20px}
+.l span.t{flex:1;min-width:0}
+.l b{display:block;font-size:15px}
+.l small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;margin-left:4px;vertical-align:1px}
+.tag.p{background:var(--warn-soft);color:var(--warn)}
+.tag.u{background:var(--ok-soft);color:var(--ok)}
+.cp{font:inherit;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:6px 9px;cursor:pointer;flex:none}
+.tip{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted);margin-top:18px}
+#kosong{text-align:center;color:var(--muted);font-size:14px;margin-top:16px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2A1516;color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <picture><source srcset="brand/logo-putih.svg" media="(prefers-color-scheme: dark)"><img src="brand/logo-merah.svg" alt="Pusat Jajanan Aa Jidun"></picture>
+  <h1>Semua Link</h1>
+  <p>Satu tempat untuk semua halaman yang pernah dibuat. Simpan halaman ini di HP.</p>
+</header>
+<main>
+  <input type="search" id="q" placeholder="Cari, mis. brand, panduan, logo…" aria-label="Cari link">
+  <div id="daftar"></div>
+  <p id="kosong" hidden>Tidak ada link dengan kata itu.</p>
+  <div class="tip"><b>Supaya gampang dibuka:</b> di Chrome pencet titik tiga ⋮ → <b>Tambahkan ke Layar utama</b>. Halaman ini jadi ikon sendiri di HP.<br><br>
+  <span class="tag p">khusus owner</span> = jangan dibagikan ke mitra atau orang luar. <span class="tag u">boleh dibagikan</span> = aman untuk calon cabang, percetakan, atau pembeli.<br><br>
+  Link laporan <b>tiap mitra</b> sengaja tidak ada di sini karena rahasia. Ada di aplikasi: <b>Lainnya → Link</b>.</div>
+</main>
+<div id="toast" role="status"></div>
+<script>
+(function () {
+  var BASE = "https://pusatjajananaajidun.github.io/aplikasi-lapak/";
+  // [judul, keterangan, alamat, ikon, tanda, kata kunci tambahan]
+  var GRUP = [
+    ["Kerja harian", [
+      ["Aplikasi lapak", "Masuk pakai PIN: setoran, sisa, rekap, kas, pesanan, packaging.", BASE, "app", "", "petugas pin kasir"],
+      ["Panduan petugas", "Cara pakai aplikasi untuk Teh Indah dan Rama.", BASE + "panduan.html", "doc", "", "tutorial cara pakai sop kasir"],
+      ["Pesan WA siap salin", "Pesan untuk mitra (tata tertib), calon mitra, dan calon cabang. Tinggal salin, tempel di WA.", BASE + "pesan-wa.html", "doc", "p", "pesan wa salin template calon mitra cabang"],
+      ["Laporan mitra (mode owner)", "Tampilan persis seperti yang dilihat mitra, bisa ganti mitra. Untuk mengubah per minggu, pakai aplikasi: Lainnya → Laporan mitra.", BASE + "mitra.html", "chart", "p", "laporan mitra cek transfer"]
+    ]],
+    ["Mitra", [
+      ["Tata tertib mitra", "Aturan titipan, jam setor, kualitas, pembayaran, pesanan.", BASE + "tata-tertib-mitra.html", "doc", "u", "tata tertib aturan sop mitra titip setor"],
+      ["Jadi mitra", "Halaman ajakan titip jajanan + tombol WA, untuk calon mitra.", BASE + "jadi-mitra.html", "doc", "u", "calon mitra daftar titip rekrut"],
+      ["Daftar data mitra", "Untuk melengkapi data mitra. Diisi waktu setor, petugas input lalu centang. Ada tombol unduh PDF.", BASE + "lembar-data-mitra.html", "clip", "", "formulir daftar data mitra cetak absen"]
+    ]],
+    ["Cabang", [
+      ["Cabang Jidun", "Gimana sih cabang: siapa siapin apa, alur barang, sehari di cabang, uang, pesanan. Untuk calon cabang.", BASE + "cabang-jidun.html", "doc", "u", "cabang buka lapak by aa jidun pengelola"],
+      ["Lembar cabang", "Kertas harian cabang: kirim, sisa, laku × Rp 9.000, total setoran. Ada tombol unduh PDF.", BASE + "lembar-cabang.html", "clip", "", "cabang form kertas setoran sisa kirim cetak"],
+      ["Simulasi cabang", "Hitung untung per hari dan per bulan.", BASE + "simulasi-cabang.html", "calc", "p", "cabang hitungan untung margin"],
+      ["Draf perjanjian cabang (ditunda)", "Di Google Drive kamu, cuma bisa dibuka dengan akunmu.", "https://docs.google.com/document/d/1vTBeURQX0LIjCjz8txfSxFiQIs0-E--3kCMKvM_60T0/edit", "doc", "p", "kontrak perjanjian kerja sama"]
+    ]],
+    ["Pesanan", [
+      ["Form pesanan pembeli", "Pembeli isi pesanan sendiri, langsung masuk ke menu Pesanan. Semua diambil di lapak.", BASE + "pesan.html", "clip", "u", "pesan order form pembeli"]
+    ]],
+    ["Siap cetak (PDF hitam putih)", [
+      ["Daftar data mitra (PDF)", "A4 mendatar, 16 mitra per lembar.", BASE + "cetak/daftar-data-mitra.pdf", "doc", "", "pdf cetak data mitra"],
+      ["Lembar cabang (PDF)", "A4 berdiri, 24 baris.", BASE + "cetak/lembar-cabang.pdf", "doc", "", "pdf cetak cabang"]
+    ]],
+    ["Rencana & alur", [
+      ["Peta jalan Jidun", "Untuk tim: sekarang di mana, tujuan (cabang, Toko Jidun Plastik, grosir), tahapan, siapa pegang apa.", BASE + "peta-jalan.html", "map", "", "visi peta jalan roadmap tim rama indah tujuan"],
+      ["Arah merek (usulan)", "Bukan serba 10 ribu: jajanan rumahan pilihan. Janji, 4 alasan, soal harga, contoh spanduk/stiker/bio IG, standar.", BASE + "arah-merek.html", "pal", "p", "merek branding tagline positioning pilihan enak bersih serba"],
+      ["Diagram alur (workflow)", "Siapa mengerjakan apa dan kapan: harian, uang, pesanan, Jumat, bulanan, mitra, cabang.", BASE + "diagram-alur.html", "map", "", "alur flow diagram sop proses workflow"],
+      ["Flowchart bisnis", "Langkah dan keputusan ya/tidak: titipan mitra, uang harian, pesanan, packaging, Jumat.", BASE + "flowchart.html", "map", "", "flowchart keputusan alur bisnis"]
+    ]],
+    ["Merek", [
+      ["Brand identity", "5 elemen merek: logo, warna, huruf, elemen grafis, cara bicara. Plus logo cabang, standar lapak.", BASE + "brand-book.html", "pal", "u", "branding brand book logo warna"],
+      ["Keluarga merek Jidun", "Sistem nama: cabang \"[Nama] by Aa Jidun\", Toko Jidun Plastik, grosir.", BASE + "arsitektur-merek.html", "pal", "", "branding nama merek cabang plastik grosir arsitektur"],
+      ["Font Jidun Script", "Huruf sambung logo jadi font yang bisa diketik. Ada file unduhan.", BASE + "font-jidun.html", "pal", "", "font huruf sambung script logo unduh"],
+      ["Logo merah (SVG)", "Untuk cetak, bisa dibesarkan sebesar spanduk tanpa pecah.", BASE + "brand/logo-merah.svg", "img", "u", "logo file sablon percetakan"],
+      ["Logo putih (SVG)", "Untuk di atas latar merah atau gelap.", BASE + "brand/logo-putih.svg", "img", "u", "logo file sablon percetakan"],
+      ["Logo merah (PNG 4000 px)", "Kalau aplikasi tidak bisa membuka SVG.", BASE + "brand/logo-merah-hd.png", "img", "u", "logo gambar hd"],
+      ["Logo putih (PNG 4000 px)", "Kalau aplikasi tidak bisa membuka SVG.", BASE + "brand/logo-putih-hd.png", "img", "u", "logo gambar hd"]
+    ]],
+    ["Catatan & arsip", [
+      ["Catatan ide", "Semua ide dan keputusan, termasuk cabang dan pesanan.", "https://github.com/pusatjajananaajidun/aplikasi-lapak/blob/main/CATATAN-IDE.md", "bulb", "p", "ide keputusan cabang"],
+      ["Contoh tugas & catatan", "Contoh lama. Menu aslinya ada di aplikasi: Lainnya → Tugas.", BASE + "contoh-tugas.html", "clip", "p", "arsip tugas catatan checklist todo"],
+      ["Contoh form pesanan + SOP", "Contoh lama sebelum form pesanan jadi.", BASE + "contoh-form-pesanan.html", "clip", "p", "arsip pesanan order form sop dp"],
+      ["Daftar skill Claude", "Skill yang terpasang dan yang disimpan.", "https://github.com/pusatjajananaajidun/aplikasi-lapak/blob/main/skill-tersimpan/DAFTAR-SKILL.md", "tool", "", "skill claude"],
+      ["Kode aplikasi (GitHub)", "Semua kode dan penjelasan teknis (README).", "https://github.com/pusatjajananaajidun/aplikasi-lapak", "code", "", "github kode readme"]
+    ]]
+  ];
+  var IC = {"app": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "doc": "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6M8 13h8M8 17h5\"/>", "chart": "<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>", "map": "<path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z\"/><path d=\"M9 4v14M15 6v14\"/>", "img": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-5-5L5 21\"/>", "pal": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"8\" cy=\"10\" r=\"1\"/><circle cx=\"12\" cy=\"7.5\" r=\"1\"/><circle cx=\"16\" cy=\"10\" r=\"1\"/><path d=\"M12 21a3 3 0 0 1 0-6h2\"/>", "calc": "<rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2\"/><path d=\"M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8\"/>", "clip": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"4\" rx=\"1\"/><path d=\"M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8M8 16h5\"/>", "bulb": "<path d=\"M9 18h6M10 22h4\"/><path d=\"M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z\"/>", "tool": "<path d=\"M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z\"/>", "code": "<path d=\"m16 18 6-6-6-6M8 6l-6 6 6 6\"/>"};
+  var ikon = function (k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.doc) + '</svg>'; };
+  var $ = function (id) { return document.getElementById(id); }, tt;
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  function gambar() {
+    var q = $("q").value.trim().toLowerCase(), h = "", n = 0;
+    GRUP.forEach(function (g) {
+      var L = g[1].filter(function (x) { return !q || (x[0] + " " + x[1] + " " + x[5] + " " + g[0]).toLowerCase().indexOf(q) >= 0; });
+      if (!L.length) return;
+      h += "<h2>" + g[0] + "</h2>";
+      L.forEach(function (x) {
+        n++;
+        h += '<a class="l" href="' + esc(x[2]) + '" target="_blank" rel="noopener"><span class="ic" aria-hidden="true">' + ikon(x[3]) + '</span><span class="t"><b>' + esc(x[0]) +
+          (x[4] === "p" ? '<span class="tag p">khusus owner</span>' : x[4] === "u" ? '<span class="tag u">boleh dibagikan</span>' : "") + '</b><small>' + esc(x[1]) + '</small></span>' +
+          '<button type="button" class="cp" data-u="' + esc(x[2]) + '">Salin</button></a>';
+      });
+    });
+    $("daftar").innerHTML = h; $("kosong").hidden = !!n;
+    $("daftar").querySelectorAll("[data-u]").forEach(function (b) {
+      b.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var u = b.dataset.u, t = $("toast");
+        (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { t.textContent = "Link tersalin"; }, function () { t.textContent = u; });
+        t.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove("on"); }, 1800);
+      };
+    });
+  }
+  $("q").oninput = gambar; gambar();
+})();
+</script>
+</body>
+</html>
