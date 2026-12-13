@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "77 (13 Des, kresek cabang otomatis)", VERSI_NO = "77";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "78 (13 Des, kresek ditanggung pusat)", VERSI_NO = "78";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -125,8 +125,13 @@
     var hak = (laku || 0) * x.harga, kres = 0, kr = null;
     if (S.data.kresek && x.kresek) {
       var lakuMg = x.kresek.laku - x._lakuSrv + (laku || 0);
-      kres = lakuMg > 0 ? bulat(lakuMg * x.kresek.harga) : 0;
-      kr = { laku: lakuMg, uk: x.kresek.uk, harga: x.kresek.harga, mentah: lakuMg * x.kresek.harga };
+      if (x.kresek.pusat) {   // kresek golongan ini ditanggung pusat: tidak dipotong, hanya ditampilkan
+        var ha = x.kresek.hargaAsli || 0;
+        kr = { laku: lakuMg, uk: x.kresek.uk, harga: ha, mentah: lakuMg * ha, pusat: true };
+      } else {
+        kres = lakuMg > 0 ? bulat(lakuMg * x.kresek.harga) : 0;
+        kr = { laku: lakuMg, uk: x.kresek.uk, harga: x.kresek.harga, mentah: lakuMg * x.kresek.harga };
+      }
     }
     var pk = potongHariIni(x.nama, "hari");
     return { laku: laku, hak: hak, kres: kres, kr: kr, pk: pk, bayar: x.saldo + hak - kres - pk };
@@ -188,7 +193,8 @@
       if (x.cabang) h += '<div class="r"><span>Laku di cabang</span><span>' + rp(x.cabang) + '</span></div>';
       if (c.laku != null) h += '<div class="r"><span>Laku ' + c.laku + ' × ' + rp(x.harga) + '</span><span>' + rp(c.hak) + '</span></div>';
       if (c.pk) h += '<div class="r minus"><span>Packaging diambil pagi</span><span>' + rp(-c.pk) + '</span></div>';
-      if (c.kr) h += '<div class="fribox"><div class="r minus"><span>Kresek minggu ini</span><span>' + rp(-c.kres) + '</span></div><small>Ukuran ' + c.kr.uk + ' · ' + c.kr.laku + ' pcs × Rp' + c.kr.harga + ' = Rp' + c.kr.mentah.toLocaleString("id-ID") + ' → ' + rp(c.kres) + '</small></div>';
+      if (c.kr && c.kr.pusat) h += '<div class="fribox"><div class="r"><span>Kresek minggu ini ditanggung pusat</span><span>' + rp(0) + '</span></div><small>Ukuran ' + c.kr.uk + ' · ' + c.kr.laku + ' pcs × Rp' + c.kr.harga + ' = Rp' + c.kr.mentah.toLocaleString("id-ID") + ', tidak dipotong dari mitra</small></div>';
+      else if (c.kr) h += '<div class="fribox"><div class="r minus"><span>Kresek minggu ini</span><span>' + rp(-c.kres) + '</span></div><small>Ukuran ' + c.kr.uk + ' · ' + c.kr.laku + ' pcs × Rp' + c.kr.harga + ' = Rp' + c.kr.mentah.toLocaleString("id-ID") + ' → ' + rp(c.kres) + '</small></div>';
       h += x.tipe === "transfer"
         ? '<div class="r tot"><span>Saldo transfer s.d. hari ini</span><span>' + rp(c.bayar) + '</span></div>'
         : c.bayar < 0 ? '<div class="r tot minus"><span>' + esc(x.nama.replace(/\s*\(.*\)\s*$/, "")) + ' kurang</span><span>' + rp(-c.bayar) + '</span></div>'
@@ -1957,7 +1963,8 @@
     o.rows.forEach(function (i) {
       var m = D.mitra[i], hz = hargaUk(D, m.ukuran), L = pr.filter(function (x) { return x.golongan === m.nama; });
       L.forEach(function (x) { dipakai[x.baris] = 1; });
-      h += '<div class="golk"><div class="mh"><span><b>' + esc(golNama(m.nama) || m.nama) + '</b><small class="hint uk">' + esc(m.ukuran) + ' · setor ' + rp(hz[1]) + (hz[2] ? ' · jual ' + rp(hz[2]) : '') + ' · kresek ' + m.kresek + '</small></span><button type="button" class="btn-s" data-kg="' + i + '">Ubah</button></div>' +
+      h += '<div class="golk"><div class="mh"><span><b>' + esc(golNama(m.nama) || m.nama) + '</b><small class="hint uk">' + esc(m.ukuran) + ' · setor ' + rp(hz[1]) + (hz[2] ? ' · jual ' + rp(hz[2]) : '') + ' · kresek ' + m.kresek + (m.kresekPusat ? ' (ditanggung pusat)' : '') + '</small></span><button type="button" class="btn-s" data-kg="' + i + '">Ubah</button></div>' +
+        '<label class="sepakat"><input type="checkbox" data-kpu="' + i + '"' + (m.kresekPusat ? ' checked' : '') + (K.busy ? ' disabled' : '') + '> Kresek ditanggung pusat (tidak dipotong dari mitra)</label>' +
         '<div class="chips2">' + (L.length ? L.map(function (x) { return '<span class="' + (x.status === "Produk utama" ? "" : "k") + '">' + esc(x.produk) + (x.status === "Produk utama" ? "" : " · " + esc(x.status.toLowerCase())) + '</span>'; }).join("") : '<span class="hint">belum ada produk</span>') + '</div>' +
         (K.tp === i ? '<div class="add-p"><input type="text" id="k-pn" placeholder="Nama produk, mis. Risol mayo" aria-label="Nama produk baru"><button type="button" class="pay" id="k-pok" data-gp="' + i + '">Simpan</button></div>' : '<button type="button" class="link-b" data-kp="' + i + '">+ produk ' + esc(golNama(m.nama) || "") + '</button>') + '</div>';
     });
@@ -2070,6 +2077,10 @@
     if (el("k-batal")) el("k-batal").onclick = function () { K.form = null; K.hapus = false; render(); };
     if (el("k-diri")) el("k-diri").onclick = function () { K.form = "diri"; render(); };
     if (el("k-gbaru")) el("k-gbaru").onclick = function () { K.form = { g: "baru" }; K.hapus = false; render(); };
+    box.querySelectorAll("[data-kpu]").forEach(function (b) { b.onchange = function () {
+      var m = D.mitra[+b.dataset.kpu], nm = golNama(m.nama) || m.nama;
+      kirimKelola("kelolaKresekPusat", { nama: m.nama, pusat: b.checked }, b.checked ? "Kresek " + nm + " ditanggung pusat" : "Kresek " + nm + " dipotong lagi tiap Jumat");
+    }; });
     box.querySelectorAll("[data-kg]").forEach(function (b) { b.onclick = function () { K.form = { g: +b.dataset.kg }; K.hapus = false; render(); }; });
     box.querySelectorAll("[data-kp]").forEach(function (b) { b.onclick = function () { K.tp = +b.dataset.kp; render(); var n = document.getElementById("k-pn"); if (n) n.focus(); }; });
     if (el("k-pok")) el("k-pok").onclick = function () {
