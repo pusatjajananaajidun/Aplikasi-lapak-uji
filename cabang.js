@@ -18,6 +18,12 @@
   function kotak(v, label, attr, mati) {
     return '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="–" aria-label="' + esc(label) + '" ' + attr + ' value="' + (v == null ? "" : v) + '"' + (mati ? " disabled" : "") + '>';
   }
+  // kresek dibeli cabang, uangnya diganti pusat: dipotong dari setoran
+  function barisKresek(T, D, tutup) {
+    return '<div class="r"><span>Setoran barang laku</span><span>' + rp(T.setor) + '</span></div>' +
+      '<div class="step"><span>Kresek diganti pusat (Rp)</span><span></span>' + kotak(D.kresek || null, "Uang kresek yang diganti pusat", 'data-kkr="1"', tutup) + '<span></span></div>' +
+      (T.kresek ? '<div class="r minus"><span>Dipotong kresek</span><span>' + rp(-T.kresek) + '</span></div>' : '');
+  }
   function ikatAngka(box, sel, fn) {
     box.querySelectorAll(sel).forEach(function (i) {
       i.onfocus = function () { i.select(); };
@@ -63,8 +69,9 @@
     });
     if (D.baris.length) {
       h += '<div class="m"><b>Setoran ke pusat</b><div class="calc"><div class="r"><span>Dibawa</span><span>' + T.bawa + ' pcs</span></div><div class="r"><span>Laku</span><span>' + T.laku + ' pcs</span></div>' +
-        (T.basi ? '<div class="r"><span>Basi / rusak</span><span>' + T.basi + ' pcs</span></div>' : '') +
+        (T.basi ? '<div class="r"><span>Basi / rusak</span><span>' + T.basi + ' pcs</span></div>' : '') + barisKresek(T, D, tutup) +
         '<div class="r tot"><span>' + (tutup ? "Harus disetor" : "Setor jam 12") + '</span><span>' + rp(T.harus) + '</span></div></div>' +
+        (tutup ? '' : '<p class="hint">Kresek yang kamu beli untuk jualan diganti pusat: isi jumlah uangnya, nanti dipotong dari setoran.</p>') +
         (T.belum ? '<p class="hint">' + T.belum + ' mitra belum diisi sisanya.</p>' : '') +
         (tutup ? '<p class="hint">Diterima ' + esc(D.diterimaOleh || "") + (D.diterimaJam ? " jam " + esc(D.diterimaJam) : "") + ', uang ' + rp(D.uang) + '.</p>' : '<p class="hint">Sisa yang balik lewat jam 12 dihitung laku.</p>') + '</div>';
     }
@@ -78,6 +85,12 @@
     var cari = function (g) { return D.baris.filter(function (r) { return r.gid === g; })[0]; };
     ikatAngka(a, "[data-kcs]", function (i, n) { simpanSisa(+i.getAttribute("data-kcs"), { sisa: n }); });
     ikatAngka(a, "[data-kcb]", function (i, n) { simpanSisa(+i.getAttribute("data-kcb"), { basi: n || 0 }); });
+    ikatAngka(a, "[data-kkr]", function (i, n) {
+      A.api("cabangSisa", { kresek: n || 0, tanggal: D.tanggal }).then(function (res) {
+        if (A.sesiHabis(res)) return; if (!res.ok) { A.toast(res.pesan); muatSaya(); return; }
+        CS.data.hari = res.hari; A.toast("Kresek tersimpan"); A.renderLatar();
+      }).catch(function () { A.toast("Tidak ada sinyal, belum tersimpan. Coba lagi."); });
+    });
     a.querySelectorAll("[data-kcm],[data-kcp]").forEach(function (b) {
       b.onclick = function () {
         var g = +(b.getAttribute("data-kcm") || b.getAttribute("data-kcp")), r = cari(g), naik = b.hasAttribute("data-kcp");
@@ -170,6 +183,7 @@
       h += '<div class="m"><b>' + (tutup ? "Setoran diterima" : "Terima setoran (jam 12)") + '</b><div class="calc">' +
         '<div class="r"><span>Dibawa ' + T.bawa + ' · laku ' + T.laku + (T.basi ? ' · basi ' + T.basi : '') + '</span><span></span></div>' +
         '<div class="r"><span>Penjualan cabang (harga jual)</span><span>' + rp(T.jual) + '</span></div>' +
+        barisKresek(T, D, tutup) +
         '<div class="r tot"><span>Harus disetor cabang</span><span>' + rp(T.harus) + '</span></div>' +
         (own && T.mitra != null ? '<div class="r"><span>Bagian mitra (masuk saldo mitra)</span><span>' + rp(T.mitra) + '</span></div><div class="r"><span>Untung pusat</span><span>' + rp(T.harus - T.mitra) + '</span></div>' : '') + '</div>';
       if (tutup) {
@@ -196,6 +210,7 @@
     ikatAngka(box, "[data-kbw]", function (i, n) { bawa(+i.getAttribute("data-kbw"), n == null ? 0 : n); });
     ikatAngka(box, "[data-kps]", function (i, n) { kirimHari("cabangSisa", { gid: +i.getAttribute("data-kps"), sisa: n }); });
     ikatAngka(box, "[data-kpb]", function (i, n) { kirimHari("cabangSisa", { gid: +i.getAttribute("data-kpb"), basi: n || 0 }); });
+    ikatAngka(box, "[data-kkr]", function (i, n) { CP.uang = ""; kirimHari("cabangSisa", { kresek: n || 0 }, "Kresek tersimpan"); });
     box.querySelectorAll("[data-kbm],[data-kbp]").forEach(function (b) {
       b.onclick = function () {
         var g = +(b.getAttribute("data-kbm") || b.getAttribute("data-kbp")), r = cari(g), naik = b.hasAttribute("data-kbp");
@@ -245,12 +260,13 @@
       '<div class="r tot"><span>Total penjualan (' + (P.laku + cl) + ' pcs)</span><span>' + rp(P.jual + cj) + '</span></div>' +
       '<div class="r"><span>Untung pusat dari pusat</span><span>' + rp(P.jual - P.hak) + '</span></div>' +
       '<div class="r"><span>Untung pusat dari cabang</span><span>' + rp(cu) + '</span></div></div>' +
-      '<p class="hint">Penjualan cabang dihitung dari harga jual. Untung dari cabang = setoran cabang − bagian mitra.</p></div>';
+      '<p class="hint">Penjualan cabang dihitung dari harga jual. Untung dari cabang = setoran cabang − bagian mitra − kresek yang diganti.</p></div>';
     if (!R.cabang.length) h += '<p class="hint">Belum ada data cabang di rentang ini.</p>';
     R.cabang.forEach(function (c) {
       h += '<div class="m"><div class="mh"><b>' + esc(c.nama) + '</b><span class="tag">' + c.hari + ' hari</span></div><div class="calc">' +
         '<div class="r"><span>Dibawa ' + c.bawa + ' · laku ' + c.laku + (c.basi ? ' · basi ' + c.basi : '') + '</span><span>' + (c.bawa ? Math.round(c.laku / c.bawa * 100) + "%" : "") + '</span></div>' +
         '<div class="r"><span>Penjualan</span><span>' + rp(c.jual) + '</span></div>' +
+        (c.kresek ? '<div class="r"><span>Kresek diganti pusat</span><span>' + rp(c.kresek) + '</span></div>' : '') +
         '<div class="r"><span>Harus disetor</span><span>' + rp(c.harus) + '</span></div>' +
         '<div class="r"><span>Uang diterima</span><span>' + rp(c.uang) + '</span></div>' +
         (c.selisih ? '<div class="r minus"><span>Selisih uang</span><span>' + rp(c.selisih) + '</span></div>' : '') +
@@ -310,11 +326,11 @@
       (R.cabang.length ? R.cabang.map(function (c) {
         return '<div class="tg"><span><b>' + esc(c.nama) + ' by Aa Jidun</b><small class="hint">' + (c.penjaga ? esc(c.penjaga) + " · " : "") + (c.aktif ? (c.pin ? "PIN aktif" : "belum ada PIN") : "tidak aktif") + '</small></span><button type="button" class="btn-s" data-kca="' + c.id + '">Ubah</button></div>';
       }).join("") : '<p class="hint">Belum ada cabang.</p>') + '</div>';
-    h += '<div class="m"><b>Setoran cabang per pcs laku</b><p class="hint">Yang dibayar cabang ke pusat untuk tiap pcs yang laku, menurut harga jual. Berlaku mulai hari ini.</p>' +
+    h += '<div class="m"><b>Setoran cabang per pcs laku</b><p class="hint">Yang dibayar cabang ke pusat untuk tiap pcs yang laku, menurut harga jual. Kalau harga mitranya lebih tinggi, setoran cabang jadi harga mitra + Rp500 (mitra 9.000 → cabang 9.500). Berlaku mulai hari ini.</p>' +
       R.hargaBayar.map(function (x, i) { return '<div class="step"><span>Harga jual ' + rp(x[0]) + '</span><span></span>' + kotak(x[1], "Setor untuk harga jual " + x[0], 'data-khb="' + i + '"') + '<span></span></div>'; }).join("") +
       '<button type="button" class="pay" id="ca-hb">Simpan setoran cabang</button></div>';
     var berubah = Object.keys(CP.hm).length;
-    h += '<div class="m"><b>Harga untuk mitra dari cabang</b><p class="hint">Per pcs laku di cabang. Kosong = sama dengan harga setor di pusat. Ubah hanya kalau sudah disepakati dengan mitranya. Berlaku mulai hari ini.</p>' +
+    h += '<div class="m"><b>Harga untuk mitra dari cabang</b><p class="hint">Per pcs laku di cabang. Biasanya sama dengan di pusat. Isi hanya untuk mitra yang minta beda (mis. Pa Rizal: cabang 8.000, pusat tetap 9.000). Berlaku mulai hari ini.</p>' +
       '<input type="search" id="ca-q" placeholder="Cari mitra…" value="' + esc(CP.hq || "") + '">' +
       R.mitra.filter(function (m) { return !CP.hq || m.nama.toLowerCase().indexOf(CP.hq.toLowerCase()) >= 0; }).slice(0, CP.hq ? 40 : 15).map(function (m) {
         var v = CP.hm[m.gid] !== undefined ? CP.hm[m.gid] : (m.khusus ? m.mitra : null);
