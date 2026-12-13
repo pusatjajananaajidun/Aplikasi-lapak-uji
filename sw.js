@@ -3,8 +3,8 @@
 // kalau sinyal lemah atau putus, pakai yang tersimpan. File lain (app.js?v=NN dll.) bernomor versi, jadi aman dipakai dari simpanan.
 // Data (Supabase) tidak lewat sini: permintaan ke domain lain dibiarkan langsung ke internet.
 // Nama simpanan sendiri, dan hanya simpanan versi ini yang dibersihkan, supaya tidak menghapus simpanan aplikasi lain di HP yang sama
-var AWAL = "lapak-supabase-", CACHE = AWAL + "v73";
-var FILES = ["./", "index.html", "app.css", "app.js", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "mitra.html", "mitra.css", "mitra.js", "logo-putih.png", "panduan.html"];
+var AWAL = "lapak-supabase-", CACHE = AWAL + "v74";
+var FILES = ["./", "index.html", "app.css", "app.js", "cabang.js", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "mitra.html", "mitra.css", "mitra.js", "logo-putih.png", "panduan.html"];
 
 self.addEventListener("install", function (e) {
   // cache: "reload" = ambil langsung dari GitHub, jangan dari simpanan browser yang bisa masih versi lama

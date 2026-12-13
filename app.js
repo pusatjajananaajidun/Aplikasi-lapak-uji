@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "73 (13 Des, tombol Lunas di Rekap)", VERSI_NO = "73";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "74 (13 Des, menu Cabang)", VERSI_NO = "74";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -67,6 +67,7 @@
   }
   function muatHari() {
     if (!window.API_URL) return;
+    if (S.sesi && S.sesi.peran === "cabang") { renderLatar(); return; } // akun cabang hanya memakai menu cabang
     S.muat = true; renderLatar();
     api("hari", { tanggal: S.tanggal }).then(function (res) {
       S.muat = false;
@@ -182,7 +183,9 @@
       '<div class="step"><span>Sisa (kirim ' + (x.kirim || 0) + ')</span><button type="button" aria-label="Kurangi">−</button>' + kotak(x.sisa, "Sisa " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
     if (c.laku != null || (!x.kirim && x.saldo)) {
       h += '<div class="calc">';
-      if (x.saldo) h += '<div class="r"><span>' + (x.saldo > 0 ? "Belum diambil sebelumnya" : "Potongan packaging/kresek") + '</span><span>' + rp(x.saldo) + '</span></div>';
+      var lama = (x.saldo || 0) - (x.cabang || 0);
+      if (lama) h += '<div class="r"><span>' + (lama > 0 ? "Belum diambil sebelumnya" : "Potongan packaging/kresek") + '</span><span>' + rp(lama) + '</span></div>';
+      if (x.cabang) h += '<div class="r"><span>Laku di cabang</span><span>' + rp(x.cabang) + '</span></div>';
       if (c.laku != null) h += '<div class="r"><span>Laku ' + c.laku + ' × ' + rp(x.harga) + '</span><span>' + rp(c.hak) + '</span></div>';
       if (c.pk) h += '<div class="r minus"><span>Packaging diambil pagi</span><span>' + rp(-c.pk) + '</span></div>';
       if (c.kr) h += '<div class="fribox"><div class="r minus"><span>Kresek minggu ini</span><span>' + rp(-c.kres) + '</span></div><small>Ukuran ' + c.kr.uk + ' · ' + c.kr.laku + ' pcs × Rp' + c.kr.harga + ' = Rp' + c.kr.mentah.toLocaleString("id-ID") + ' → ' + rp(c.kres) + '</small></div>';
@@ -276,7 +279,7 @@
     if (S.pesan) h += '<div class="banner">' + esc(S.pesan) + '</div>';
     if (!D) { a.innerHTML = h + (S.offline ? '<p class="hint">Belum ada data tersimpan di HP ini. Sambungkan internet dulu.</p>' : '<div class="list">' + kerangka(4) + '</div>'); ikatAtas(); return; }
     var UTAMA = [["pagi", "Masuk", "sun"], ["sisa", "Sisa", "coins"], ["rekap", "Rekap", "table"], ["kas", "Kas", "wallet"]];
-    var LAIN = [["tugas", "Tugas", "clip", "catatan & tugas"], ["ubah", "Laporan mitra", "table", "lihat, ubah & bayar"], ["pkg", "Packaging", "box", "stok · kresek"], ["produk", "Produk", "tag", "katalog · WA"], ["psn", "Pesanan", "clip", "pembeli"], ["absen", "Absen", "cal", "gaji"]]
+    var LAIN = [["tugas", "Tugas", "clip", "catatan & tugas"], ["ubah", "Laporan mitra", "table", "lihat, ubah & bayar"], ["pkg", "Packaging", "box", "stok · kresek"], ["produk", "Produk", "tag", "katalog · WA"], ["psn", "Pesanan", "clip", "pembeli"], ["absen", "Absen", "cal", "gaji"], ["cabang", "Cabang", "box", "setor & terima"]]
       .concat(owner ? [["lap", "Laporan", "chart", "khusus owner"]] : []).concat([["kelola", "Kelola", "gear", "mitra · harga"], ["link", "Link", "link", "laporan mitra"]]);
     if (!T.data && !T.busy && !T.pesan) setTimeout(muatTugas, 0);
     var diLain = !UTAMA.some(function (u) { return u[0] === S.tab; }), belum = S.data.mitra.filter(function (x) { return x.kirim && x.sisa == null; }).length;
@@ -294,6 +297,7 @@
     if (S.tab === "produk") { a.innerHTML = h + '<div id="produk" class="list"></div>'; ikatTab(); ikatAtas(); viewProduk(document.getElementById("produk")); return; }
     if (S.tab === "absen") { a.innerHTML = h + '<div id="absen" class="list"></div>'; ikatTab(); ikatAtas(); viewAbsen(document.getElementById("absen")); return; }
     if (S.tab === "kelola") { a.innerHTML = h + '<div id="kelola" class="list"></div>'; ikatTab(); ikatAtas(); viewKelola(document.getElementById("kelola")); return; }
+    if (S.tab === "cabang") { a.innerHTML = h + '<div id="cabang" class="list"></div>'; ikatTab(); ikatAtas(); if (window.LapakCabang) LapakCabang.pusat(document.getElementById("cabang"), alat()); return; }
     if (S.tab === "sisa") h += '<div id="tf"></div>';
     h += '<div class="prog" id="prog"></div><input type="search" id="q" placeholder="Cari nama mitra…" aria-label="Cari nama mitra" value="' + esc(S.q) + '"><div class="list" id="list"></div>';
     a.innerHTML = h;
@@ -348,7 +352,7 @@
     return h;
   }
   function ikatTab() {
-    ["pagi", "sisa", "rekap", "tugas", "ubah", "pkg", "produk", "psn", "kas", "absen", "lap", "kelola", "link"].forEach(function (t) {
+    ["pagi", "sisa", "rekap", "tugas", "ubah", "pkg", "produk", "psn", "kas", "absen", "cabang", "lap", "kelola", "link"].forEach(function (t) {
       var b = document.getElementById("t-" + t);
       if (b) b.onclick = function () {
         S.lainnya = false;
@@ -982,7 +986,8 @@
     h += '<button type="button" class="pay" id="ks-cek"' + (KS.cekBusy ? " disabled" : "") + '>' + (KS.cekBusy ? "Menghitung…" : C ? "Cek ulang" : "Cek kas sekarang") + '</button>';
     if (!C) return h + '</div>';
     var besok = C.besok.reduce(function (a, x) { return a + x[1]; }, 0), isi = C.tasHitung != null ? C.tasHitung : C.tasHarus;
-    h += '<b class="lbl-k">Penjualan hari ini</b><div class="calc"><div class="r"><span>Seharusnya masuk (jajanan + pesanan)</span><span>' + rp(C.harus) + '</span></div>' +
+    h += '<b class="lbl-k">Penjualan hari ini</b><div class="calc"><div class="r"><span>Seharusnya masuk (jajanan + pesanan' + (C.cabang ? ' + cabang' : '') + ')</span><span>' + rp(C.harus) + '</span></div>' +
+      (C.cabang ? '<div class="r"><span>termasuk setoran cabang</span><span>' + rp(C.cabang) + '</span></div>' : '') +
       '<div class="r"><span>Uang masuk (laci + QRIS)</span><span>' + (C.masuk == null ? "–" : rp(C.masuk)) + '</span></div>' +
       (C.masuk == null ? '' : '<div class="r tot"><span>Hasil</span>' + chipSelisih(C.masuk - C.harus) + '</div>') + '</div>';
     h += '<b class="lbl-k">Isi tas</b><div class="calc">' + (C.tasHarus != null ? '<div class="r"><span>Seharusnya ada</span><span>' + rp(C.tasHarus) + '</span></div>' : '') +
@@ -2130,7 +2135,7 @@
       if (S.antre.length) { toast("Masih ada " + S.antre.length + " data belum terkirim. Tunggu sinyal dulu sebelum keluar."); return; }
       S.sesi = null; S.data = null; LP.data = null; tulis(K_SESI, null); tulis(K_HARI, null); tulis("lapak-laporan", null);
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(P_SIMPAN + "c.") === 0) localStorage.removeItem(k); }); } catch (e) {}
-      KS.data = PS.data = PR.data = K.data = T.data = null; render();
+      KS.data = PS.data = PR.data = K.data = T.data = null; if (window.LapakCabang) LapakCabang.reset(); render();
     };
     document.getElementById("muat").onclick = function () { if (S.antre.length) kirim(); else muatHari(); };
     var t = document.getElementById("tgl");
@@ -2192,6 +2197,11 @@
     var e = document.activeElement, a = document.getElementById("app");
     return !!(e && a && a.contains(e) && (e.tagName === "TEXTAREA" || e.tagName === "SELECT" || e.tagName === "INPUT" && !/^(checkbox|radio|button|submit)$/i.test(e.type)));
   }
+  // alat untuk cabang.js (menu Cabang & akun cabang)
+  function alat() {
+    return { api: api, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: sesiHabis, S: S, versi: VERSI_NO,
+      keluar: function () { S.sesi = null; S.data = null; tulis(K_SESI, null); tulis(K_HARI, null); if (window.LapakCabang) LapakCabang.reset(); render(); } };
+  }
   function renderLatar() { if (sedangKetik()) { S.tunda = true; return; } render(); }
   document.addEventListener("focusout", function () {
     // jeda sebentar: kalau jarinya pindah ke kotak lain, tetap ditunda; kalau memencet tombol, tombolnya sempat terpencet dulu
@@ -2201,7 +2211,7 @@
     S.tunda = false;
     var a = document.getElementById("app");
     if (!window.API_URL && !S.sesi) { a.innerHTML = '<div class="pin"><h1>Lapak Pasir Koja</h1><p class="hint">Aplikasi belum disambungkan ke server. Isi alamat server di config.js.</p></div>'; return; }
-    if (!S.sesi) viewPin(a); else viewApp(a);
+    if (!S.sesi) viewPin(a); else if (S.sesi.peran === "cabang") { if (window.LapakCabang) LapakCabang.saya(a, alat()); else a.innerHTML = '<p class="hint">Menu cabang gagal dimuat. Tutup lalu buka lagi aplikasinya.</p>'; } else viewApp(a);
     if (S.versiBaru && !document.getElementById("versi-baru")) a.insertAdjacentHTML("afterbegin", bannerVersi());
     ikatVersi();
   }
