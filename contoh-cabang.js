@@ -30,10 +30,11 @@
     var H = DB.hari, tutup = H.status === "diterima";
     if (/^cabang(Sisa|Bawa|Terima)$/.test(aksi) && tutup) return { ok: false, pesan: "Hari ini sudah diterima pusat, angka tidak bisa diubah lagi." };
     switch (aksi) {
-      case "cabangSaya": return { ok: true, hari: data(false), riwayat: [{ tanggal: "2026-12-12", status: "diterima", uang: 214000, laku: 24, harus: 214000 }, { tanggal: "2026-12-11", status: "diterima", uang: 187000, laku: 21, harus: 189500 }] };
+      case "cabangSaya": return { ok: true, hari: data(false), mitra: MITRA.map(function (x) { return { gid: x.row, nama: x.nama, nomor: x.row + 10 }; }), riwayat: [{ tanggal: "2026-12-12", status: "diterima", uang: 214000, laku: 24, harus: 214000 }, { tanggal: "2026-12-11", status: "diterima", uang: 187000, laku: 21, harus: 189500 }] };
       case "cabang": return { ok: true, tanggal: HARI, cabang: DB.cabang.map(function (c) { return { id: c.id, nama: c.nama, aktif: c.aktif, status: H.status }; }), hari: data(owner()) };
       case "cabangSisa":
         if (p.kresek != null && p.gid == null) { H.kresek = p.kresek; return { ok: true, hari: data(owner()) }; }
+        if ("bawa" in p) { var w = cari(p.gid); if (w) w.bawa = p.bawa; else H.baris.push({ gid: p.gid, bawa: p.bawa, sisa: null, basi: 0 }); return { ok: true, hari: data(false) }; }
         var r = cari(p.gid); if ("sisa" in p) r.sisa = p.sisa; if ("basi" in p) r.basi = p.basi || 0;
         if ((r.sisa || 0) + r.basi > r.bawa) { r.sisa = null; return { ok: false, pesan: "Sisa + basi lebih banyak dari yang dibawa (" + r.bawa + ")." }; }
         return { ok: true, hari: data(owner()) };

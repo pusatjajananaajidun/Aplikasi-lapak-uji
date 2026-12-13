@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var A = null;          // alat dari app.js: api, esc, rp, toast, render, renderLatar, sesiHabis, S, keluar
-  var CS = { data: null, busy: false, pesan: "" };                              // akun cabang
+  var CS = { data: null, busy: false, pesan: "", q: "", tambah: [] };          // akun cabang
   var CP = { sub: "hari", cab: null, data: null, busy: false, pesan: "", q: "", tambah: [], telat: false, uang: "",
              lap: null, lapBusy: false, rentang: "7", atur: null, aturBusy: false, form: null, hm: {} };   // pusat
 
@@ -41,11 +41,12 @@
       A.renderLatar();
     }).catch(function () { CS.busy = false; CS.pesan = "Tidak ada sinyal. Menu cabang butuh internet."; A.renderLatar(); });
   }
-  function simpanSisa(gid, isi) {
+  function simpanSisa(gid, isi, lalu) {
     isi.gid = gid; isi.tanggal = CS.data.hari.tanggal;
     A.api("cabangSisa", isi).then(function (res) {
       if (A.sesiHabis(res)) return;
       if (!res.ok) { A.toast(res.pesan); muatSaya(); return; }
+      if (lalu) lalu();
       CS.data.hari = res.hari; A.toast("Tersimpan"); A.renderLatar();
     }).catch(function () { A.toast("Tidak ada sinyal, belum tersimpan. Coba lagi."); A.renderLatar(); });
   }
@@ -59,9 +60,27 @@
     if (!CS.data) { a.innerHTML = h + '<p class="hint">' + (CS.busy ? "Memuat…" : "") + '</p>'; ikatSaya(a); return; }
     var D = CS.data.hari, T = D.total, tutup = D.status === "diterima";
     h += '<div class="m"><div class="mh"><b class="big">Hari ini, ' + tgl(D.tanggal) + '</b><span class="tag ' + (tutup ? "ok" : "wt") + '">' + (tutup ? "Sudah diterima pusat" : "Berjalan") + '</span></div>' +
-      (D.baris.length ? '<p class="hint">Isi <b>sisa</b> (yang tidak laku) dan <b>basi</b> (rusak/basi, difoto) tiap mitra sebelum balik ke pusat jam 12. Isi 0 kalau habis.</p>' : '<p class="hint">Belum ada barang dari pusat untuk hari ini. Pencet muat ulang setelah barang datang.</p>') + '</div>';
+      '<p class="hint">Pagi: isi barang dari <b>nota mitra</b> (nomor mitra dan jumlahnya). Sebelum balik ke pusat jam 12: isi <b>sisa</b> (tidak laku) dan <b>basi</b> (rusak/basi, difoto). Isi 0 kalau habis.</p></div>';
+    var M = CS.data.mitra || [], ada = {}; D.baris.forEach(function (r) { ada[r.gid] = 1; });
+    var namaM = function (m) { return (m.nomor != null ? "No. " + m.nomor + " · " : "") + m.nama; };
+    if (!tutup) {
+      var q = CS.q.trim().toLowerCase();
+      h += '<div class="m"><b>Tambah dari nota</b><input type="search" id="cs-q" placeholder="Nomor mitra atau nama…" aria-label="Nomor mitra atau nama dari nota" value="' + esc(CS.q) + '">';
+      if (q) {
+        var hasil = M.filter(function (m) { return !ada[m.gid] && CS.tambah.indexOf(m.gid) < 0 && (/^\d+$/.test(q) ? String(m.nomor) === q : m.nama.toLowerCase().indexOf(q) >= 0); }).slice(0, 8);
+        h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-kct="' + m.gid + '">' + esc(namaM(m)) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu. Coba ketik namanya.</span>') + '</div>';
+      }
+      h += '</div>';
+    }
+    var tambah = CS.tambah.filter(function (g) { return !ada[g]; });
+    tambah.forEach(function (g) {
+      var x = M.filter(function (m) { return m.gid === g; })[0], nm = x ? namaM(x) : "#" + g;
+      h += '<div class="m"><div class="mh"><b>' + esc(nm) + '</b><span class="tag wt">isi jumlah di nota</span></div>' +
+        '<div class="step"><span>Jumlah di nota</span><span></span>' + kotak(null, "Jumlah di nota " + nm, 'data-kcw="' + g + '"', false) + '<span></span></div></div>';
+    });
     D.baris.forEach(function (r) {
-      h += '<div class="m' + (r.sisa != null ? " done" : "") + '"><div class="mh"><b>' + esc(r.nama) + '</b><span class="tag">bawa ' + r.bawa + '</span></div>' +
+      h += '<div class="m' + (r.sisa != null ? " done" : "") + '"><div class="mh"><b>' + esc(r.nama) + '</b></div>' +
+        '<div class="step"><span>Bawa (nota)</span><span></span>' + kotak(r.bawa, "Bawa " + r.nama, 'data-kcw="' + r.gid + '"', tutup) + '<span></span></div>' +
         '<div class="step"><span>Sisa</span><button type="button" data-kcm="' + r.gid + '" aria-label="Kurangi sisa"' + (tutup ? " disabled" : "") + '>−</button>' + kotak(r.sisa, "Sisa " + r.nama, 'data-kcs="' + r.gid + '"', tutup) +
         '<button type="button" data-kcp="' + r.gid + '" aria-label="Tambah sisa"' + (tutup ? " disabled" : "") + '>+</button></div>' +
         '<div class="step"><span>Basi / rusak</span><span></span>' + kotak(r.basi || 0, "Basi " + r.nama, 'data-kcb="' + r.gid + '"', tutup) + '<span></span></div>' +
@@ -84,6 +103,13 @@
     a.innerHTML = h; ikatSaya(a);
     var cari = function (g) { return D.baris.filter(function (r) { return r.gid === g; })[0]; };
     ikatAngka(a, "[data-kcs]", function (i, n) { simpanSisa(+i.getAttribute("data-kcs"), { sisa: n }); });
+    ikatAngka(a, "[data-kcw]", function (i, n) {
+      var g = +i.getAttribute("data-kcw");
+      simpanSisa(g, { bawa: n == null ? 0 : n }, function () { CS.tambah = CS.tambah.filter(function (x) { return x !== g; }); });
+    });
+    a.querySelectorAll("[data-kct]").forEach(function (b) { b.onclick = function () { CS.tambah.push(+b.getAttribute("data-kct")); CS.q = ""; A.render(); var i = document.querySelector('[data-kcw="' + b.getAttribute("data-kct") + '"]'); if (i) i.focus(); }; });
+    var qi = a.querySelector("#cs-q");
+    if (qi) qi.oninput = function () { CS.q = qi.value; var p = qi.selectionStart; A.render(); var n = document.getElementById("cs-q"); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (e) {} } };
     ikatAngka(a, "[data-kcb]", function (i, n) { simpanSisa(+i.getAttribute("data-kcb"), { basi: n || 0 }); });
     ikatAngka(a, "[data-kkr]", function (i, n) {
       A.api("cabangSisa", { kresek: n || 0, tanggal: D.tanggal }).then(function (res) {
@@ -100,7 +126,7 @@
     });
   }
   function ikatSaya(a) {
-    a.querySelector("#cs-keluar").onclick = function () { CS.data = null; CS.pesan = ""; A.keluar(); };
+    a.querySelector("#cs-keluar").onclick = function () { CS.data = null; CS.pesan = ""; CS.q = ""; CS.tambah = []; A.keluar(); };
     a.querySelector("#cs-muat").onclick = function () { muatSaya(); A.render(); };
   }
 
@@ -154,7 +180,7 @@
   function kartuHari(D) {
     var T = D.total, tutup = D.status === "diterima", own = owner(), M = (A.S.data || { mitra: [] }).mitra;
     var h = '<div class="m"><div class="mh"><b class="big">' + esc(D.nama) + ' by Aa Jidun</b><span class="tag ' + (tutup ? "ok" : "wt") + '">' + (tutup ? "Diterima" : "Berjalan") + '</span></div>' +
-      '<p class="hint">' + (D.penjaga ? "Penjaga: " + esc(D.penjaga) + " · " : "") + tgl(D.tanggal) + '. Pagi isi <b>bawa</b> (jumlah titipan mitra yang dibawa cabang). Sisa & basi diisi cabang dari HP-nya, atau di sini.</p></div>';
+      '<p class="hint">' + (D.penjaga ? "Penjaga: " + esc(D.penjaga) + " · " : "") + tgl(D.tanggal) + '. Bawa diisi cabang dari nota mitra, sisa & basi juga dari HP cabang. Di sini bisa dicek dan dibetulkan.</p></div>';
     var ada = {}; D.baris.forEach(function (r) { ada[r.gid] = 1; });
     var tambah = CP.tambah.filter(function (g) { return !ada[g]; });
     D.baris.concat(tambah.map(function (g) { var x = M.filter(function (m) { return m.row === g; })[0]; return { gid: g, nama: x ? x.nama : "#" + g, bawa: null, baru: true }; })).forEach(function (r) {
@@ -356,5 +382,5 @@
     };
   }
 
-  window.LapakCabang = { saya: saya, pusat: pusat, reset: function () { CS.data = null; CS.pesan = ""; CP.data = null; CP.lap = null; CP.atur = null; CP.cab = null; CP.tambah = []; } };
+  window.LapakCabang = { saya: saya, pusat: pusat, reset: function () { CS.data = null; CS.pesan = ""; CS.q = ""; CS.tambah = []; CP.data = null; CP.lap = null; CP.atur = null; CP.cab = null; CP.tambah = []; } };
 })();
