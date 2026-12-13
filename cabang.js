@@ -198,7 +198,7 @@
     });
     if (!tutup) {
       var q = CP.q.trim().toLowerCase(), pernah = D.pernah || [];
-      h += '<div class="m"><b>Tambah mitra yang dibawa</b>';
+      h += '<div class="m"><b>Tambah mitra (kalau cabang lupa isi)</b>';
       var saran = pernah.filter(function (g) { return !ada[g] && CP.tambah.indexOf(g) < 0; });
       if (saran.length) h += '<div class="who-k"><span class="hint" style="align-self:center">Biasa dibawa</span>' + saran.slice(0, 12).map(function (g) { var x = M.filter(function (m) { return m.row === g; })[0]; return x ? '<button type="button" data-ktb="' + g + '">' + esc(x.nama) + '</button>' : ''; }).join("") + '</div>';
       h += '<input type="search" id="c-q" placeholder="Cari nama mitra…" aria-label="Cari mitra untuk cabang" value="' + esc(CP.q) + '">';

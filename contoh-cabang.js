@@ -69,7 +69,7 @@
   function renderLatar() { if (sedangKetik()) { tunda = true; return; } render(); }
   document.addEventListener("focusout", function () { setTimeout(function () { if (tunda && !sedangKetik()) render(); }, 300); });
   var PERAN = [["cabang", "HP cabang", "Cabang Ibu Neneng"], ["petugas", "Petugas pusat", "Petugas"], ["owner", "Owner (kamu)", "Aa Jidun"]];
-  function alat() { return { api: api, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "74 contoh",
+  function alat() { return { api: api, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "77 contoh",
     keluar: function () { toast("Di aplikasi asli, ini kembali ke layar PIN."); } }; }
   function render() {
     tunda = false;
@@ -80,7 +80,7 @@
       a.innerHTML = h + '<p class="hint">Penjaga cabang buka link aplikasi yang sama, masuk pakai PIN cabang. Dia langsung dapat layar ini saja, tanpa menu pusat.</p><div id="isi"></div>';
       window.LapakCabang.saya(document.getElementById("isi"), alat());
     } else {
-      a.innerHTML = h + '<p class="hint">' + (p === "owner" ? "Owner: menu Lainnya → Cabang. Ada Hari ini, Laporan, dan Atur cabang (PIN, harga)." : "Petugas pusat: menu Lainnya → Cabang. Isi bawa pagi dan terima setoran jam 12.") + '</p><div id="isi" class="list"></div>';
+      a.innerHTML = h + '<p class="hint">' + (p === "owner" ? "Owner: menu Lainnya → Cabang. Ada Hari ini, Laporan, dan Atur cabang (PIN, harga)." : "Petugas pusat: menu Lainnya → Cabang. Cek isian cabang dan terima setoran jam 12.") + '</p><div id="isi" class="list"></div>';
       window.LapakCabang.pusat(document.getElementById("isi"), alat());
     }
     a.querySelectorAll("[data-peran]").forEach(function (b) {
