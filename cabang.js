@@ -4,6 +4,13 @@
  * Semua butuh internet (tidak ada antrean offline). Ditulis ES5 supaya jalan di Safari iPhone lama. */
 (function () {
   "use strict";
+  // Cari mitra pakai nomor nota ("12", "No. 12", "#12") atau nama; pakai versi app.js kalau ada
+  function cocok(nama, nomor, q) {
+    if (window.cocokMitra) return window.cocokMitra(nama, nomor, q);
+    q = String(q || "").trim().toLowerCase(); if (!q) return true;
+    var n = q.match(/^(?:no\.?\s*|#)?(\d{1,4})$/i); if (n && nomor != null) return +nomor === +n[1];
+    return String(nama || "").toLowerCase().indexOf(q) >= 0;
+  }
   var A = null;          // alat dari app.js: api, esc, rp, toast, render, renderLatar, sesiHabis, S, keluar
   var CS = { data: null, busy: false, pesan: "", q: "", tambah: [] };          // akun cabang
   var CP = { sub: "hari", cab: null, data: null, busy: false, pesan: "", q: "", tambah: [], telat: false, uang: "",
@@ -71,7 +78,7 @@
       var q = CS.q.trim().toLowerCase();
       h += '<div class="m"><b>Tambah dari nota</b><input type="search" id="cs-q" placeholder="Nomor mitra atau nama…" aria-label="Nomor mitra atau nama dari nota" value="' + esc(CS.q) + '">';
       if (q) {
-        var hasil = M.filter(function (m) { return !ada[m.gid] && CS.tambah.indexOf(m.gid) < 0 && (/^\d+$/.test(q) ? String(m.nomor) === q : m.nama.toLowerCase().indexOf(q) >= 0); }).slice(0, 8);
+        var hasil = M.filter(function (m) { return !ada[m.gid] && CS.tambah.indexOf(m.gid) < 0 && cocok(m.nama, m.nomor, q); }).slice(0, 8);
         h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-kct="' + m.gid + '">' + esc(namaM(m)) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu. Coba ketik namanya.</span>') + '</div>';
       }
       h += '</div>';
@@ -197,14 +204,14 @@
           (own && r.mitra != null ? '<div class="r"><span>Untuk mitra ' + r.laku + ' × ' + rp(r.mitra) + '</span><span>' + rp(r.laku * r.mitra) + '</span></div>' : '') + '</div>' : '') + '</div>';
     });
     if (!tutup) {
-      var q = CP.q.trim().toLowerCase(), pernah = D.pernah || [];
+      var q = CP.q.trim().toLowerCase(), pernah = D.pernah || [], label = function (m) { return (m.nomor != null ? "No. " + m.nomor + " · " : "") + m.nama; };
       h += '<div class="m"><b>Tambah mitra (kalau cabang lupa isi)</b>';
       var saran = pernah.filter(function (g) { return !ada[g] && CP.tambah.indexOf(g) < 0; });
       if (saran.length) h += '<div class="who-k"><span class="hint" style="align-self:center">Biasa dibawa</span>' + saran.slice(0, 12).map(function (g) { var x = M.filter(function (m) { return m.row === g; })[0]; return x ? '<button type="button" data-ktb="' + g + '">' + esc(x.nama) + '</button>' : ''; }).join("") + '</div>';
-      h += '<input type="search" id="c-q" placeholder="Cari nama mitra…" aria-label="Cari mitra untuk cabang" value="' + esc(CP.q) + '">';
+      h += '<input type="search" id="c-q" placeholder="Nomor mitra atau nama…" aria-label="Cari mitra untuk cabang" value="' + esc(CP.q) + '">';
       if (q) {
-        var hasil = M.filter(function (m) { return !ada[m.row] && CP.tambah.indexOf(m.row) < 0 && m.nama.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
-        h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-ktb="' + m.row + '">' + esc(m.nama) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu.</span>') + '</div>';
+        var hasil = M.filter(function (m) { return !ada[m.row] && CP.tambah.indexOf(m.row) < 0 && cocok(m.nama, m.nomor, q); }).slice(0, 8);
+        h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-ktb="' + m.row + '">' + esc(label(m)) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu.</span>') + '</div>';
       }
       h += '</div>';
     }
