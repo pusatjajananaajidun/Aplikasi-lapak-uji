@@ -18,11 +18,15 @@
   function kotak(v, label, attr, mati) {
     return '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="–" aria-label="' + esc(label) + '" ' + attr + ' value="' + (v == null ? "" : v) + '"' + (mati ? " disabled" : "") + '>';
   }
-  // kresek dibeli cabang, uangnya diganti pusat: dipotong dari setoran
-  function barisKresek(T, D, tutup) {
+  // Kresek cabang otomatis: Rp85 per pcs laku, seminggu Sabtu–Jumat, diganti pusat lewat potongan setoran Jumat
+  function barisKresek(T, D) {
+    var K = D.kresekAuto || {};
     return '<div class="r"><span>Setoran barang laku</span><span>' + rp(T.setor) + '</span></div>' +
-      '<div class="step"><span>Kresek diganti pusat (Rp)</span><span></span>' + kotak(D.kresek || null, "Uang kresek yang diganti pusat", 'data-kkr="1"', tutup) + '<span></span></div>' +
-      (T.kresek ? '<div class="r minus"><span>Dipotong kresek</span><span>' + rp(-T.kresek) + '</span></div>' : '');
+      (T.kresek ? '<div class="r minus"><span>Kresek seminggu diganti pusat (' + (K.pcs || 0) + ' pcs × ' + rp(K.perPcs) + ')</span><span>' + rp(-T.kresek) + '</span></div>' : '');
+  }
+  function infoKresek(T, D) {
+    var K = D.kresekAuto; if (!K || T.kresek) return '';
+    return '<p class="hint">Kresek minggu ini sejauh ini: ' + (K.mingguPcs || 0) + ' pcs laku × ' + rp(K.perPcs) + ' = ' + rp(K.mingguRp) + '. Diganti pusat lewat potongan setoran Jumat ' + tgl(K.jumat) + '.</p>';
   }
   function ikatAngka(box, sel, fn) {
     box.querySelectorAll(sel).forEach(function (i) {
@@ -88,9 +92,9 @@
     });
     if (D.baris.length) {
       h += '<div class="m"><b>Setoran ke pusat</b><div class="calc"><div class="r"><span>Dibawa</span><span>' + T.bawa + ' pcs</span></div><div class="r"><span>Laku</span><span>' + T.laku + ' pcs</span></div>' +
-        (T.basi ? '<div class="r"><span>Basi / rusak</span><span>' + T.basi + ' pcs</span></div>' : '') + barisKresek(T, D, tutup) +
+        (T.basi ? '<div class="r"><span>Basi / rusak</span><span>' + T.basi + ' pcs</span></div>' : '') + barisKresek(T, D) +
         '<div class="r tot"><span>' + (tutup ? "Harus disetor" : "Setor jam 12") + '</span><span>' + rp(T.harus) + '</span></div></div>' +
-        (tutup ? '' : '<p class="hint">Kresek yang kamu beli untuk jualan diganti pusat: isi jumlah uangnya, nanti dipotong dari setoran.</p>') +
+        infoKresek(T, D) +
         (T.belum ? '<p class="hint">' + T.belum + ' mitra belum diisi sisanya.</p>' : '') +
         (tutup ? '<p class="hint">Diterima ' + esc(D.diterimaOleh || "") + (D.diterimaJam ? " jam " + esc(D.diterimaJam) : "") + ', uang ' + rp(D.uang) + '.</p>' : '<p class="hint">Sisa yang balik lewat jam 12 dihitung laku.</p>') + '</div>';
     }
@@ -209,7 +213,7 @@
       h += '<div class="m"><b>' + (tutup ? "Setoran diterima" : "Terima setoran (jam 12)") + '</b><div class="calc">' +
         '<div class="r"><span>Dibawa ' + T.bawa + ' · laku ' + T.laku + (T.basi ? ' · basi ' + T.basi : '') + '</span><span></span></div>' +
         '<div class="r"><span>Penjualan cabang (harga jual)</span><span>' + rp(T.jual) + '</span></div>' +
-        barisKresek(T, D, tutup) +
+        barisKresek(T, D) +
         '<div class="r tot"><span>Harus disetor cabang</span><span>' + rp(T.harus) + '</span></div>' +
         (own && T.mitra != null ? '<div class="r"><span>Bagian mitra (masuk saldo mitra)</span><span>' + rp(T.mitra) + '</span></div><div class="r"><span>Untung pusat</span><span>' + rp(T.harus - T.mitra) + '</span></div>' : '') + '</div>';
       if (tutup) {

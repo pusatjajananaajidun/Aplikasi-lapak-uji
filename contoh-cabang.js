@@ -19,9 +19,11 @@
       if (laku != null) { T.laku += laku; T.setor += laku * p.bayar; T.jual += laku * p.jual; T.mitra += laku * p.mitra; }
       return { gid: r.gid, nama: m(r.gid).nama, bawa: r.bawa, sisa: r.sisa, basi: r.basi, laku: laku, jual: p.jual, bayar: p.bayar, mitra: lengkap ? p.mitra : undefined };
     });
-    T.kresek = H.kresek; T.harus = T.setor - H.kresek; if (!lengkap) delete T.mitra;
+    // contoh: hari ini Minggu, kresek minggu ini terkumpul dan dipotong Jumat
+    T.kresek = 0; T.harus = T.setor; if (!lengkap) delete T.mitra;
+    var kr = { perPcs: 85, pcs: 0, rp: 0, jumat: "2026-12-18", mingguPcs: 24 + T.laku, mingguRp: 85 * (24 + T.laku) };
     return { id: 1, nama: "Ibu Neneng", penjaga: "Ibu Neneng", tanggal: HARI, status: H.status, telat: H.telat, uang: H.uang, kresek: H.kresek,
-      diterimaOleh: H.oleh, diterimaJam: H.jam, baris: baris, total: T, pernah: [5, 6] };
+      diterimaOleh: H.oleh, diterimaJam: H.jam, baris: baris, total: T, kresekAuto: kr, pernah: [5, 6] };
   }
   function cari(g) { return DB.hari.baris.filter(function (r) { return r.gid === g; })[0]; }
   var S = { sesi: null, data: { tanggal: HARI, hariIni: HARI, mitra: MITRA } };
