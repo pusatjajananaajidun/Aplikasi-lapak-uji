@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "80 (13 Des, cabang cari pakai nomor)", VERSI_NO = "80";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "81 (14 Des, cari mitra pakai produk)", VERSI_NO = "81";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -67,6 +67,7 @@
   }
   function muatHari() {
     if (!window.API_URL) return;
+    muatProdukUtama();
     if (S.sesi && S.sesi.peran === "cabang") { renderLatar(); return; } // akun cabang hanya memakai menu cabang
     S.muat = true; renderLatar();
     api("hari", { tanggal: S.tanggal }).then(function (res) {
@@ -170,10 +171,18 @@
   /* ---------- Tampilan: aplikasi ---------- */
   /* ---------- Nomor mitra (nomor tetap di nota): cari pakai nama atau nomor ---------- */
   function nomorDari(q) { var m = String(q || "").trim().match(/^(?:no\.?\s*|#)?(\d{1,4})$/i); return m ? +m[1] : null; }
+  // Produk utama per nomor mitra (dari server, disimpan di HP) supaya bisa cari pakai nama produk
+  var PU = baca(P_SIMPAN + "produkUtama") || {}, PU_MUAT = false;
+  function muatProdukUtama() {
+    if (PU_MUAT || !S.sesi) return; PU_MUAT = true;
+    api("produkUtama", {}).then(function (res) { if (res && res.ok && res.peta) { PU = res.peta; tulis(P_SIMPAN + "produkUtama", PU); } else PU_MUAT = false; })
+      .catch(function () { PU_MUAT = false; });
+  }
   function cocokMitra(nama, nomor, q) {
     q = String(q || "").trim().toLowerCase(); if (!q) return true;
     var n = nomorDari(q); if (n != null && nomor != null) return +nomor === n;
-    return String(nama || "").toLowerCase().indexOf(q) >= 0;
+    if (String(nama || "").toLowerCase().indexOf(q) >= 0) return true;
+    return nomor != null && String(PU[nomor] || "").indexOf(q) >= 0;
   }
   function noTag(n) { return n == null ? "" : '<span class="no-m" title="Nomor nota">' + n + '</span>'; }
   function nomorOrang(o) { var x = ((S.data && S.data.mitra) || []).filter(function (m) { return m.nama.replace(/\s*\(.*\)\s*$/, "") === o && m.nomor != null; })[0]; return x ? x.nomor : null; }
@@ -315,7 +324,7 @@
     if (S.tab === "kelola") { a.innerHTML = h + '<div id="kelola" class="list"></div>'; ikatTab(); ikatAtas(); viewKelola(document.getElementById("kelola")); return; }
     if (S.tab === "cabang") { a.innerHTML = h + '<div id="cabang" class="list"></div>'; ikatTab(); ikatAtas(); if (window.LapakCabang) LapakCabang.pusat(document.getElementById("cabang"), alat()); return; }
     if (S.tab === "sisa") h += '<div id="tf"></div>';
-    h += '<div class="prog" id="prog"></div><input type="search" id="q" placeholder="Cari nama atau nomor mitra…" aria-label="Cari nama atau nomor mitra" value="' + esc(S.q) + '"><div class="list" id="list"></div>';
+    h += '<div class="prog" id="prog"></div><input type="search" id="q" placeholder="Cari nama, nomor, atau produk…" aria-label="Cari mitra pakai nama, nomor, atau produk" value="' + esc(S.q) + '"><div class="list" id="list"></div>';
     a.innerHTML = h;
     ikatAtas(); ikatTab();
     var q = document.getElementById("q"); q.oninput = function () { S.q = q.value; daftar(); };
@@ -653,7 +662,7 @@
       var orang = [], ada = {}, q = U.q.trim().toLowerCase();
       S.data.mitra.forEach(function (m) { var o = m.nama.replace(/\s*\(.*\)\s*$/, ""); if (!ada[o]) { ada[o] = 1; orang.push(o); } });
       h += '<div class="m"><b>Laporan mitra</b><p class="hint">Pilih mitra: laporannya per minggu atau per tanggal. Angka masuk/sisa bisa diubah, dan pembayaran bisa dicatat lengkap dengan notanya.</p>' +
-        '<input type="search" id="u-q" placeholder="Cari nama atau nomor mitra…" value="' + esc(U.q) + '" autocomplete="off"></div>';
+        '<input type="search" id="u-q" placeholder="Cari nama, nomor, atau produk…" value="' + esc(U.q) + '" autocomplete="off"></div>';
       orang.filter(function (o) { return cocokMitra(o, nomorOrang(o), q); }).sort().forEach(function (o) { h += '<button type="button" class="pr-row u-pil" data-un="' + esc(o) + '"><span><b>' + noTag(nomorOrang(o)) + esc(o) + '</b></span><span class="hint">›</span></button>'; });
       box.innerHTML = h;
       var qi = box.querySelector("#u-q"); qi.oninput = function () { U.q = qi.value; var p = qi.selectionStart; render(); var n2 = document.getElementById("u-q"); if (n2) { n2.focus(); n2.setSelectionRange(p, p); } };
@@ -917,7 +926,7 @@
     var q = (F.q || "").trim().toLowerCase();
     var hasil = S.data.mitra.filter(function (m) { return cocokMitra(m.nama, m.nomor, q); })
       .sort(function (a, b) { return (b.kirim ? 1 : 0) - (a.kirim ? 1 : 0) || a.nama.localeCompare(b.nama); }).slice(0, q ? 8 : 5);
-    return '<label class="datepick" style="flex-direction:column;align-items:stretch">Siapa yang ambil?<input type="search" id="pk-q" placeholder="Ketik nama mitra, mis. yog" value="' + esc(F.q || "") + '" autocomplete="off"></label>' +
+    return '<label class="datepick" style="flex-direction:column;align-items:stretch">Siapa yang ambil?<input type="search" id="pk-q" placeholder="Ketik nama, nomor, atau produk" value="' + esc(F.q || "") + '" autocomplete="off"></label>' +
       '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-pm="' + m.row + '"><span>' + noTag(m.nomor) + esc(m.nama) + '</span>' + (m.kirim ? '<span class="tag ok">Setor hari ini</span>' : '') + '</button>'; }).join("")
         : '<p class="hint">Tidak ada mitra dengan nama itu.</p>') + '</div>';
   }
@@ -1955,7 +1964,7 @@
       });
       var hitungF = function (ff) { var K0 = K.fm; K.fm = ff; var n = 0; semua.forEach(function (x) { var b = dasarOrang(D, x), np = produkOf(x.nama).length; if (ff === "aktif" ? b.status !== "Berhenti" : ff === "tr" ? b.cara === "Transfer" : ff === "kosong" ? !np && b.status !== "Berhenti" : b.status === "Berhenti") n++; }); K.fm = K0; return n; };
       h += '<div class="m"><div class="mh"><b>Mitra</b><button type="button" class="btn-s" id="k-baru">+ Mitra baru</button></div>' +
-        '<input type="search" id="k-q" placeholder="Cari nama atau nomor mitra…" value="' + esc(K.q) + '">' +
+        '<input type="search" id="k-q" placeholder="Cari nama, nomor, atau produk…" value="' + esc(K.q) + '">' +
         '<div class="who-k">' + [["aktif", "Aktif"], ["tr", "Transfer"], ["kosong", "Belum ada produk"], ["off", "Berhenti"]].map(function (z) { return '<button type="button" data-fm="' + z[0] + '" class="' + (f === z[0] ? "on" : "") + '">' + z[1] + ' ' + hitungF(z[0]) + '</button>'; }).join("") + '</div>' +
         '<div class="pk-hasil">' + cocok.map(function (x) {
           var b = dasarOrang(D, x), np = produkOf(x.nama).length, gols = x.rows.map(function (i) { return golNama(D.mitra[i].nama) || D.mitra[i].ukuran; });
@@ -2048,7 +2057,7 @@
       h += '<div class="m"><b>Aplikasi petugas</b><p class="hint" style="word-break:break-all">' + esc(app) + '</p><div class="ps-act"><button type="button" class="btn-s" data-sl="' + esc(app) + '">Salin</button></div>' +
         '<p class="hint">Buka di HP petugas, lalu Tambah ke Layar Utama. Masuk pakai PIN masing-masing.</p></div>' +
         '<div class="m"><div class="mh"><b>Link laporan mitra</b><span class="tag">' + urut.length + ' link</span></div>' +
-        '<input type="search" id="k-ql" placeholder="Cari nama atau nomor mitra…" value="' + esc(K.ql || "") + '">' +
+        '<input type="search" id="k-ql" placeholder="Cari nama, nomor, atau produk…" value="' + esc(K.ql || "") + '">' +
         '<p class="hint">Link ini rahasia, kirim ke mitranya masing-masing. Jangan dibagikan di grup.</p>';
       urut.forEach(function (kd) {
         var L = grup[kd], nm = L[0].nama.replace(/\s*\(.*\)\s*$/, ""), m = L[0], u = linkMitra(kd);

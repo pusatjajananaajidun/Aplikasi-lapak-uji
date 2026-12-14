@@ -76,7 +76,7 @@
     var namaM = function (m) { return (m.nomor != null ? "No. " + m.nomor + " · " : "") + m.nama; };
     if (!tutup) {
       var q = CS.q.trim().toLowerCase();
-      h += '<div class="m"><b>Tambah dari nota</b><input type="search" id="cs-q" placeholder="Nomor mitra atau nama…" aria-label="Nomor mitra atau nama dari nota" value="' + esc(CS.q) + '">';
+      h += '<div class="m"><b>Tambah dari nota</b><input type="search" id="cs-q" placeholder="Nomor, nama, atau produk…" aria-label="Cari mitra dari nota pakai nomor, nama, atau produk" value="' + esc(CS.q) + '">';
       if (q) {
         var hasil = M.filter(function (m) { return !ada[m.gid] && CS.tambah.indexOf(m.gid) < 0 && cocok(m.nama, m.nomor, q); }).slice(0, 8);
         h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-kct="' + m.gid + '">' + esc(namaM(m)) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu. Coba ketik namanya.</span>') + '</div>';
@@ -208,7 +208,7 @@
       h += '<div class="m"><b>Tambah mitra (kalau cabang lupa isi)</b>';
       var saran = pernah.filter(function (g) { return !ada[g] && CP.tambah.indexOf(g) < 0; });
       if (saran.length) h += '<div class="who-k"><span class="hint" style="align-self:center">Biasa dibawa</span>' + saran.slice(0, 12).map(function (g) { var x = M.filter(function (m) { return m.row === g; })[0]; return x ? '<button type="button" data-ktb="' + g + '">' + esc(x.nama) + '</button>' : ''; }).join("") + '</div>';
-      h += '<input type="search" id="c-q" placeholder="Nomor mitra atau nama…" aria-label="Cari mitra untuk cabang" value="' + esc(CP.q) + '">';
+      h += '<input type="search" id="c-q" placeholder="Nomor, nama, atau produk…" aria-label="Cari mitra untuk cabang" value="' + esc(CP.q) + '">';
       if (q) {
         var hasil = M.filter(function (m) { return !ada[m.row] && CP.tambah.indexOf(m.row) < 0 && cocok(m.nama, m.nomor, q); }).slice(0, 8);
         h += '<div class="who-k">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-ktb="' + m.row + '">' + esc(label(m)) + '</button>'; }).join("") : '<span class="hint">Tidak ketemu.</span>') + '</div>';
