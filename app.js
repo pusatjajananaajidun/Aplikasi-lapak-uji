@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "92 (19 Des, isian cabang dari pusat langsung masuk setoran + rincian nota master)", VERSI_NO = "92";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "92 (19 Des, cabang langsung masuk setoran, rincian nota master, laporan cabang di menu Laporan)", VERSI_NO = "92";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -503,7 +503,15 @@
     if (S.tab === "rekap") { a.innerHTML = h + '<div id="rekap" class="list"></div>'; ikatTab(); ikatAtas(); viewRekap(document.getElementById("rekap")); return; }
     if (S.tab === "psn") { a.innerHTML = h + '<div id="psn" class="list"></div>'; ikatTab(); ikatAtas(); viewPesanan(document.getElementById("psn")); return; }
     if (S.tab === "kas") { a.innerHTML = h + '<div id="kas" class="list"></div>'; ikatTab(); ikatAtas(); viewKas(document.getElementById("kas")); return; }
-    if (S.tab === "lap" && owner) { a.innerHTML = h + '<div id="lap" class="list"></div>'; ikatTab(); ikatAtas(); viewLaporan(document.getElementById("lap")); return; }
+    if (S.tab === "lap" && owner) {
+      // Laporan: Pusat dan Cabang dipisah, satu menu
+      a.innerHTML = h + '<div class="who-k lp-bag">' + [["pusat", "Pusat"], ["cabang", "Cabang"]].map(function (x) { return '<button type="button" data-lpb="' + x[0] + '" class="' + ((LP.bagian || "pusat") === x[0] ? "on" : "") + '">' + x[1] + '</button>'; }).join("") + '</div><div id="lap" class="list"></div>';
+      ikatTab(); ikatAtas();
+      a.querySelectorAll("[data-lpb]").forEach(function (b) { b.onclick = function () { LP.bagian = b.dataset.lpb; render(); }; });
+      if (LP.bagian === "cabang" && window.LapakCabang && LapakCabang.laporan) LapakCabang.laporan(document.getElementById("lap"), alat());
+      else viewLaporan(document.getElementById("lap"));
+      return;
+    }
     if (S.tab === "produk") { a.innerHTML = h + '<div id="produk" class="list"></div>'; ikatTab(); ikatAtas(); viewProduk(document.getElementById("produk")); return; }
     if (S.tab === "absen") { a.innerHTML = h + '<div id="absen" class="list"></div>'; ikatTab(); ikatAtas(); viewAbsen(document.getElementById("absen")); return; }
     if (S.tab === "kelola") { a.innerHTML = h + '<div id="kelola" class="list"></div>'; ikatTab(); ikatAtas(); viewKelola(document.getElementById("kelola")); return; }
@@ -2490,6 +2498,9 @@
   // alat untuk cabang.js (menu Cabang & akun cabang)
   function alat() {
     return { api: api, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: sesiHabis, S: S, versi: VERSI_NO,
+      salin: salinTeks,
+      // buka tanggal lain (dipakai Laporan cabang › ketuk satu hari)
+      bukaTanggal: function (t) { if (S.antre.length) { toast("Tunggu data terkirim dulu sebelum ganti tanggal."); return false; } S.tanggal = t; S.data = null; render(); muatHari(); return true; },
       keluar: function () { S.sesi = null; S.data = null; tulis(K_SESI, null); tulis(K_HARI, null); if (window.LapakCabang) LapakCabang.reset(); render(); } };
   }
   function renderLatar() { if (sedangKetik()) { S.tunda = true; return; } render(); }
