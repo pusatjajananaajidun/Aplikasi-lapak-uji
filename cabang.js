@@ -159,7 +159,7 @@
     }).catch(function () { CP.busy = false; CP.pesan = "Tidak ada sinyal. Menu cabang butuh internet."; A.renderLatar(); });
   }
   function kirimHari(aksi, isi, pesan) {
-    isi.cabang = CP.cab; isi.tanggal = tanggal();
+    isi.cabang = CP.cab; isi.tanggal = tanggal(); isi.langsung = true;   // isian pusat langsung masuk setoran mitra (server 18)
     return A.api(aksi, isi).then(function (res) {
       if (A.sesiHabis(res)) return res;
       if (!res.ok) { A.toast(res.pesan); muatPusat(); return res; }
