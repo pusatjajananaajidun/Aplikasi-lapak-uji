@@ -11,8 +11,8 @@
   function baca(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
-  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "97 (23 Des, masuk pakai akun Google)", VERSI_NO = "97";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
+  var VERSI_APP = "98 (23 Des, isian pesanan lebih aman)", VERSI_NO = "98";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
