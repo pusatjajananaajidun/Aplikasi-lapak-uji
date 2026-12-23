@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  var VERSI_APP = "96 (22 Des, masuk pakai akun Google)", VERSI_NO = "96";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "97 (23 Des, masuk pakai akun Google)", VERSI_NO = "97";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -524,7 +524,7 @@
     h += '<nav class="bnav" aria-label="Menu utama">' + UTAMA.map(function (u) { return '<button type="button" id="t-' + u[0] + '" class="' + (S.tab === u[0] && !S.lainnya ? "on" : "") + '"' + (S.tab === u[0] ? ' aria-current="page"' : '') + '>' + ic(u[2]) + u[1] + (u[0] === "rekap" && belum ? '<span class="nb">' + belum + '</span>' : '') + '</button>'; }).join("") +
       '<button type="button" id="t-lain" class="' + (diLain || S.lainnya ? "on" : "") + '" aria-expanded="' + !!S.lainnya + '">' + ic("grid") + 'Lainnya' + (tugasBelum() ? '<span class="nb">' + tugasBelum() + '</span>' : '') + '</button></nav>' +
       '<div class="lain' + (S.lainnya ? " buka" : "") + '"><div class="scrim" id="lain-tutup"></div><div class="sheet" role="dialog" aria-label="Menu lainnya"><div class="grab"></div><b>Menu lainnya</b><div class="mgrid">' +
-      LAIN.map(function (l) { return '<button type="button" id="t-' + l[0] + '" class="mi' + (S.tab === l[0] || l[0] === "link" && S.tab === "kelola" && K.sub === "link" ? " on" : "") + '">' + ic(l[2]) + l[1] + (l[0] === "tugas" && tugasBelum() ? ' <span class="nb">' + tugasBelum() + '</span>' : '') + '<small>' + l[3] + '</small></button>'; }).join("") +
+      LAIN.map(function (l) { return '<button type="button" id="t-' + l[0] + '" class="mi' + ((S.tab === l[0] && !(l[0] === "kelola" && K.sub === "link")) || l[0] === "link" && S.tab === "kelola" && K.sub === "link" ? " on" : "") + '">' + ic(l[2]) + l[1] + (l[0] === "tugas" && tugasBelum() ? ' <span class="nb">' + tugasBelum() + '</span>' : '') + '<small>' + l[3] + '</small></button>'; }).join("") +
       // Brosur: halaman terpisah (brosur.html), dibuka di tab baru supaya aplikasi tetap terbuka
       '<a class="mi" href="brosur.html" target="_blank" rel="noopener" style="text-decoration:none">' + ic("img") + 'Brosur<small>kirim ke WA</small></a></div></div></div>';
     if (S.tab === "pkg") { a.innerHTML = h + '<div id="pkg" class="list"></div>'; ikatTab(); ikatAtas(); viewPkg(document.getElementById("pkg")); return; }
@@ -2572,6 +2572,8 @@
   document.addEventListener("focusout", function () {
     // jeda sebentar: kalau jarinya pindah ke kotak lain, tetap ditunda; kalau memencet tombol, tombolnya sempat terpencet dulu
     setTimeout(function () { if (S.tunda && !sedangKetik()) render(); }, 300);
+    // iPhone: setelah keyboard turun, menu bawah kadang tertinggal di tengah layar; geser 0 px supaya Safari menghitung ulang
+    setTimeout(function () { if (!sedangKetik()) window.scrollTo(window.pageXOffset || 0, window.pageYOffset || 0); }, 120);
   });
   function render() {
     S.tunda = false;
