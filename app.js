@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "101 (23 Des, layar Google tanpa alamat supabase)", VERSI_NO = "101";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "102 (23 Des, menu bawah dan kepala hijau ikut layar setelah keyboard turun di iPhone)", VERSI_NO = "102";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -2632,6 +2632,22 @@
     // iPhone: setelah keyboard turun, menu bawah kadang tertinggal di tengah layar; geser 0 px supaya Safari menghitung ulang
     setTimeout(function () { if (!sedangKetik()) window.scrollTo(window.pageXOffset || 0, window.pageYOffset || 0); }, 120);
   });
+  // iPhone (iOS 26): setelah keyboard turun, layar yang terlihat kadang tergeser dari layar yang dihitung browser
+  // (visualViewport.offsetTop tidak kembali 0), jadi kepala hijau naik keluar layar dan menu bawah melayang.
+  // Selisihnya diukur di sini dan dipakai di CSS (--vv-atas, --vv-bawah) supaya kepala, kotak cari, menu bawah
+  // dan lembar Lainnya ikut ke layar yang terlihat. Saat keyboard terbuka atau layar dicubit-perbesar, tidak digeser.
+  (function () {
+    var vv = window.visualViewport, r = document.documentElement;
+    if (!vv || !r.style || !r.style.setProperty) return;
+    function atur() {
+      var kb = window.innerHeight - vv.height > 150 || vv.scale > 1.01;
+      var atas = kb ? 0 : Math.round(vv.offsetTop), bawah = kb ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      if (Math.abs(atas) < 2) atas = 0; if (Math.abs(bawah) < 2) bawah = 0;
+      r.style.setProperty("--vv-atas", atas + "px"); r.style.setProperty("--vv-bawah", bawah + "px");
+    }
+    vv.addEventListener("resize", atur); vv.addEventListener("scroll", atur); window.addEventListener("scroll", atur); atur();
+    window.__aturLayar = atur;
+  })();
   function render() {
     S.tunda = false;
     var a = document.getElementById("app");

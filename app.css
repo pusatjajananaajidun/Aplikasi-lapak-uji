@@ -562,3 +562,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 body{padding-top:calc(12px + var(--atas))}
 .hdr{top:max(6px,var(--atas));box-shadow:0 4px 14px -10px rgba(0,0,0,.35),0 -16px 0 0 var(--bg)}
 #q{top:calc(max(6px,var(--atas)) + 66px)}
+
+/* ===== Versi 102 (23 Des 2026): iPhone iOS 26 kadang menggeser layar yang terlihat setelah keyboard turun.
+   app.js mengukur geserannya (--vv-atas, --vv-bawah, 0 kalau tidak ada) dan bagian yang menempel ikut digeser.
+   Hanya layar HP; di layar lebar menu ada di samping. ===== */
+@media (max-width:1023px){
+  .hdr{top:calc(max(6px,var(--atas)) + var(--vv-atas,0px))}
+  #q{top:calc(max(6px,var(--atas)) + 66px + var(--vv-atas,0px))}
+  .bnav{transform:translateY(calc(0px - var(--vv-bawah,0px)))}
+  .lain{top:var(--vv-atas,0px);bottom:var(--vv-bawah,0px)}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px) + var(--vv-bawah,0px))}
+}
+@media (min-width:700px) and (max-width:1023px){.bnav{transform:translateX(-50%) translateY(calc(0px - var(--vv-bawah,0px)))}}
