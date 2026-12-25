@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "109 (25 Des, cari pakai nomor, nama mitra, atau produk apa pun)", VERSI_NO = "109";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "110 (25 Des, tanda cabang jadi titik warna, daftar produk lebih ringkas)", VERSI_NO = "110";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -302,15 +302,16 @@
   function golCabang(m) { return daftarCabang().filter(function (g) { return g.nama === m.nama; })[0] || { mitra: m.harga, nomor: m.nomor, aman: false }; }
   // Aturan owner 25 Des: punya nomor + harga aman = boleh ke cabang; punya nomor, harga lebih = dinego; belum punya nomor = dinomori dulu.
   function statusCabang(g) { return g.nomor == null ? "nomor" : g.aman ? "ok" : "nego"; }
-  var KET_CABANG = { ok: "Aman untuk cabang", nego: "Harus dinego", nomor: "Belum ada nomor" };
-  function tandaCabang(g) { var s = statusCabang(g); return '<span class="tag ' + (s === "ok" ? "ok" : "wt") + '">' + KET_CABANG[s] + '</span>'; }
+  var KET_CABANG = { ok: "Aman untuk cabang", nego: "Masih dinego", nomor: "Belum ada nomor" };   // dibaca pembaca layar; di layar cukup titik warna
+  function tandaCabang(g) { var s = statusCabang(g); return titikCabang(s); }
+  function titikCabang(s) { return '<span class="tc ' + s + '" role="img" aria-label="' + KET_CABANG[s] + '" title="' + KET_CABANG[s] + '"></span>'; }
   function noTag(n) { return n == null ? "" : '<span class="no-m" title="Nomor nota">' + n + '</span>'; }
   function nomorOrang(o) { var x = ((S.data && S.data.mitra) || []).filter(function (m) { return m.nama.replace(/\s*\(.*\)\s*$/, "") === o && m.nomor != null; })[0]; return x ? x.nomor : null; }
   window.cocokMitra = cocokMitra; window.cocokProduk = cocokProduk; window.ketemuProduk = ketemu; window.noTagMitra = noTag;
   function rowPagi(x) {
     var d = document.createElement("div"); d.className = "m" + (x.kirim ? " done" : "");
     d.className += " rp";
-    d.innerHTML = '<div class="nm"><b>' + noTag(x.nomor) + esc(x.nama) + '</b><small>' + (x.ukuran ? esc(x.ukuran) + " · " : "") + rp(x.harga) + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? ' · <span class="cb-ok">✓ cabang</span>' : '') + (x.tipe === "transfer" ? ' · <span class="tag tr">Transfer</span>' : '') + '</small>' + ketemu(x.nama, S.q) + '</div>' +
+    d.innerHTML = '<div class="nm"><b>' + noTag(x.nomor) + esc(x.nama) + '</b><small>' + (x.ukuran ? esc(x.ukuran) + " · " : "") + rp(x.harga) + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? titikCabang("ok") : '') + (x.tipe === "transfer" ? ' · <span class="tag tr">Transfer</span>' : '') + '</small>' + ketemu(x.nama, S.q) + '</div>' +
       '<div class="step"><button type="button" aria-label="Kurangi">−</button>' + kotak(x.kirim, "Kirim " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
     var b = d.querySelectorAll(".step button"), v = function () { return x.kirim || 0; };
     b[0].onclick = function () { if (v() > 0) catat(x, "kirim", v() - 1); };
@@ -370,7 +371,7 @@
       w.appendChild(b);
     });
     var gc = golCabang(x), sc = statusCabang(gc);
-    if (L.length && sc !== "ok") { var ket = document.createElement("small"); ket.className = "cb-no"; ket.textContent = sc === "nomor" ? "Belum ada nomor mitra. Minta owner isi di Kelola." : "Harus dinego: setornya " + rp(gc.mitra) + ", idealnya Rp 8.000"; w.appendChild(ket); }
+    if (L.length && sc !== "ok") { var ket = document.createElement("small"); ket.className = "cb-no"; ket.innerHTML = titikCabang(sc) + (sc === "nomor" ? "Belum ada nomor" : "Setornya masih " + rp(gc.mitra)); w.appendChild(ket); }
     d.appendChild(w);
   }
   function sisaCabang(x) {
@@ -2110,8 +2111,8 @@
         '<p class="hint">Satu harga bisa isi banyak produk. Kalau harganya beda, tambah golongan harga dulu di <b>Data mitra</b>.</p></div>';
       var baris = function (x) {
         if (PR.edit === x.baris) return formProduk(x);
-        return '<div class="pr-row"><span><b>' + esc(x.produk) + '</b><small class="hint">dicatat ' + tglPendek(x.tgl) + (x.oleh ? " oleh " + esc(x.oleh) : "") + (x.catatan ? " · " + esc(x.catatan) : "") + '</small></span>' +
-          '<span class="pr-act"><button type="button" class="st-btn ' + ST_PR[x.status] + '" data-ps="' + x.baris + '">' + esc(x.status) + '</button><button type="button" class="btn-s" data-pe="' + x.baris + '">Ubah</button></span></div>';
+        return '<div class="pr-row"><span><b>' + esc(x.produk) + '</b>' + (x.catatan ? '<small class="hint">' + esc(x.catatan) + '</small>' : '') + '</span>' +
+          '<span class="pr-act">' + (x.status === "Produk utama" ? '' : '<button type="button" class="st-btn ' + ST_PR[x.status] + '" data-ps="' + x.baris + '">' + esc(x.status) + '</button>') + '<button type="button" class="btn-s" data-pe="' + x.baris + '">Ubah</button></span></div>';
       };
       gol.forEach(function (g) {
         var L = list.filter(function (x) { return x.golongan === g.nama; });
@@ -2180,12 +2181,12 @@
   function cocokDi(x, q) { var n = nomorDari(q), no = nomorOrang(x.mitra); return n != null && no != null ? no === n : cocokNama(x.mitra, q) || cocokProduk(x.produk, x.mitra, q); }
   function barisMitra(m) {
     var L = PR.data.produk.filter(function (x) { return x.mitra === m.nama && x.status !== "Berhenti"; }), aman = daftarCabang().some(function (g) { return g.orang === m.nama && statusCabang(g) === "ok"; });
-    return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(m.nama) + '"><b>' + noTag(nomorOrang(m.nama)) + esc(m.nama) + '</b><small class="hint">' + (L.length ? L.slice(0, 4).map(function (x) { return esc(x.produk); }).join(", ") + (L.length > 4 ? " +" + (L.length - 4) : "") : "Belum ada produk") + (aman ? ' · <span class="cb-ok">aman cabang</span>' : '') + '</small></button><span class="pr-act">' + tombolWa(m, "WA") + '</span></div>';
+    return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(m.nama) + '"><b>' + noTag(nomorOrang(m.nama)) + esc(m.nama) + (aman ? titikCabang("ok") : "") + '</b><small class="hint">' + (L.length ? L.slice(0, 4).map(function (x) { return esc(x.produk); }).join(", ") + (L.length > 4 ? " +" + (L.length - 4) : "") : "Belum ada produk") + '</small></button><span class="pr-act">' + tombolWa(m, "WA") + '</span></div>';
   }
   // Baris laporan harian milik orang ini = golongan harga (mis. "Pa Yoga" Extra Large Rp 9.000); produk ikut harga golongannya
   function golonganMitra(nm) { return (S.data && S.data.mitra || []).filter(function (m) { return orangDari(m.nama) === nm; }); }
   function kepalaHarga(m, setor, jual, n) {
-    return '<div class="mh"><span><b>Setor ' + rp(setor) + '</b><small class="hint uk">jual ' + rp(jual) + ' · ' + n + ' produk · di laporan: ' + esc(m.nama) + '</small></span>' + tandaCabang(golCabang(m)) + '</div>';
+    return '<div class="mh"><span><b>Setor ' + rp(setor) + tandaCabang(golCabang(m)) + '</b><small class="hint uk">jual ' + rp(jual) + ' · ' + n + ' produk · di laporan: ' + esc(m.nama) + '</small></span></div>';
   }
   // Isi beberapa produk sekaligus untuk satu harga (dipakai di Produk dan Kelola)
   function kotakTambah(gol, jual) {
@@ -2220,11 +2221,11 @@
   // Mitra yang titip 2 minggu terakhir, dibagi: aman, harus dinego, belum ada nomor
   function daftarAman(G, q) {
     var L = G.filter(function (g) { return g.rutin && cocokMitra(g.nama, g.nomor, q); }).sort(function (a, b) { return a.mitra - b.mitra || (a.orang < b.orang ? -1 : 1); });
-    return [["ok", "Setor paling tinggi Rp 8.000 (jajanan Rp 5.000: setor Rp 4.000), jadi cabang cukup bayar Rp 9.000."],
-      ["nego", "Nego dulu ke Rp 8.000. Kalau cuma untuk cabang, isi harga khususnya di Cabang › Atur cabang."],
-      ["nomor", "Kasih nomor dulu di Kelola › nama mitra › Nomor nota."]].map(function (z) {
+    return [["ok", "Jajanan Rp 5.000: setor Rp 4.000. Cabang bayar Rp 9.000.", "Setor Rp 8.000"],
+      ["nego", "Kalau cuma beda harga untuk cabang, isi di Cabang › Atur cabang.", "Masih dinego"],
+      ["nomor", "Isi di Kelola › nama mitra › Nomor nota.", "Belum ada nomor"]].map(function (z) {
       var A = L.filter(function (g) { return statusCabang(g) === z[0]; });
-      return '<div class="m"><div class="mh"><b>' + KET_CABANG[z[0]] + '</b><span class="tag ' + (z[0] === "ok" ? "ok" : "wt") + '">' + A.length + '</span></div><p class="hint">' + z[1] + '</p>' + A.map(function (g) {
+      return '<div class="m"><div class="mh"><b>' + titikCabang(z[0]) + z[2] + '</b><span class="tag">' + A.length + '</span></div><p class="hint">' + z[1] + '</p>' + A.map(function (g) {
         return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(g.orang) + '"><b>' + noTag(g.nomor) + esc(g.orang) + '</b><small class="hint">' + (g.produk.length ? esc(g.produk.join(", ")) : "Belum ada produk") + '</small></button><span class="pr-act"><small>' + rp(g.mitra) + (g.aman ? "" : "<br>cabang " + rp(g.bayar)) + '</small></span></div>';
       }).join("") + '</div>';
     }).join("");
@@ -2758,7 +2759,7 @@
   }
   // alat untuk cabang.js (menu Cabang & akun cabang)
   function alat() {
-    return { api: api, daftarCabang: daftarCabang, statusCabang: statusCabang, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: sesiHabis, S: S, versi: VERSI_NO,
+    return { api: api, daftarCabang: daftarCabang, statusCabang: statusCabang, titikCabang: titikCabang, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: sesiHabis, S: S, versi: VERSI_NO,
       salin: salinTeks,
       // buka tanggal lain (dipakai Laporan cabang › ketuk satu hari)
       bukaTanggal: function (t) { if (S.antre.length) { toast("Tunggu data terkirim dulu sebelum ganti tanggal."); return false; } S.tanggal = t; S.data = null; render(); muatHari(); return true; },

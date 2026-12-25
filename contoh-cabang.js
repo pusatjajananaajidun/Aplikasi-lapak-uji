@@ -71,7 +71,7 @@
   function renderLatar() { if (sedangKetik()) { tunda = true; return; } render(); }
   document.addEventListener("focusout", function () { setTimeout(function () { if (tunda && !sedangKetik()) render(); }, 300); });
   var PERAN = [["cabang", "HP cabang", "Cabang Ibu Neneng"], ["petugas", "Petugas pusat", "Petugas"], ["owner", "Owner (kamu)", "Aa Jidun"]];
-  function alat() { return { api: api, daftarCabang: function () { return daftar(true); }, statusCabang: function (g) { return g.nomor == null ? "nomor" : g.aman ? "ok" : "nego"; }, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "77 contoh",
+  function alat() { return { api: api, daftarCabang: function () { return daftar(true); }, titikCabang: function (s) { return '<span class="tc ' + s + '"></span>'; }, statusCabang: function (g) { return g.nomor == null ? "nomor" : g.aman ? "ok" : "nego"; }, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "77 contoh",
     keluar: function () { toast("Di aplikasi asli, ini kembali ke layar PIN."); } }; }
   function render() {
     tunda = false;
