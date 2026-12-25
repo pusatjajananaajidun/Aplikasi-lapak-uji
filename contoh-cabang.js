@@ -25,6 +25,8 @@
     return { id: 1, nama: "Ibu Neneng", penjaga: "Ibu Neneng", tanggal: HARI, status: H.status, telat: H.telat, uang: H.uang, kresek: H.kresek,
       diterimaOleh: H.oleh, diterimaJam: H.jam, baris: baris, total: T, kresekAuto: kr, pernah: [5, 6] };
   }
+  function daftar(pusat) { return MITRA.map(function (x) { var q = hrg(x.row), n = x.nama.match(/^(.*) \((.*)\)$/);
+    return { gid: x.row, nama: x.nama, orang: n[1], nomor: x.row + 10, produk: n[2].split(", "), jual: q.jual, bayar: q.bayar, setor: pusat ? x.mitra : undefined, mitra: pusat ? q.mitra : undefined, aman: q.mitra <= 8000, rutin: true }; }); }
   function cari(g) { return DB.hari.baris.filter(function (r) { return r.gid === g; })[0]; }
   var S = { sesi: null, data: { tanggal: HARI, hariIni: HARI, mitra: MITRA } };
   function owner() { return S.sesi.peran === "owner"; }
@@ -32,7 +34,7 @@
     var H = DB.hari, tutup = H.status === "diterima";
     if (/^cabang(Sisa|Bawa|Terima)$/.test(aksi) && tutup) return { ok: false, pesan: "Hari ini sudah diterima pusat, angka tidak bisa diubah lagi." };
     switch (aksi) {
-      case "cabangSaya": return { ok: true, hari: data(false), mitra: MITRA.map(function (x) { return { gid: x.row, nama: x.nama, nomor: x.row + 10 }; }), riwayat: [{ tanggal: "2026-12-12", status: "diterima", uang: 214000, laku: 24, harus: 214000 }, { tanggal: "2026-12-11", status: "diterima", uang: 187000, laku: 21, harus: 189500 }] };
+      case "cabangSaya": return { ok: true, hari: data(false), daftar: daftar(false), riwayat: [{ tanggal: "2026-12-12", status: "diterima", uang: 214000, laku: 24, harus: 214000 }, { tanggal: "2026-12-11", status: "diterima", uang: 187000, laku: 21, harus: 189500 }] };
       case "cabang": return { ok: true, tanggal: HARI, cabang: DB.cabang.map(function (c) { return { id: c.id, nama: c.nama, aktif: c.aktif, status: H.status }; }), hari: data(owner()) };
       case "cabangSisa":
         if (p.kresek != null && p.gid == null) { H.kresek = p.kresek; return { ok: true, hari: data(owner()) }; }
@@ -69,7 +71,7 @@
   function renderLatar() { if (sedangKetik()) { tunda = true; return; } render(); }
   document.addEventListener("focusout", function () { setTimeout(function () { if (tunda && !sedangKetik()) render(); }, 300); });
   var PERAN = [["cabang", "HP cabang", "Cabang Ibu Neneng"], ["petugas", "Petugas pusat", "Petugas"], ["owner", "Owner (kamu)", "Aa Jidun"]];
-  function alat() { return { api: api, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "77 contoh",
+  function alat() { return { api: api, daftarCabang: function () { return daftar(true); }, esc: esc, rp: rp, toast: toast, render: render, renderLatar: renderLatar, sesiHabis: function () { return false; }, S: S, versi: "77 contoh",
     keluar: function () { toast("Di aplikasi asli, ini kembali ke layar PIN."); } }; }
   function render() {
     tunda = false;
