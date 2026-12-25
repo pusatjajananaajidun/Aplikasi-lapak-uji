@@ -31,11 +31,12 @@
   function namaBarang(g) { return g.produk.length ? g.produk.join(", ") : g.nama; }
   function pilihBarang(X, ada, attr) {
     var q = X.q.trim().toLowerCase(), h = "", L = daftar(X).filter(function (g) {
-      return !ada[g.gid] && X.tambah.indexOf(g.gid) < 0 && (q ? cocok(g.nama, g.nomor, q) || g.produk.join(" ").toLowerCase().indexOf(q) >= 0 : X.semua && g.aman && g.rutin);
+      return !ada[g.gid] && X.tambah.indexOf(g.gid) < 0 && (q ? cocok(g.nama, g.nomor, q) || g.produk.join(" ").toLowerCase().indexOf(q) >= 0 : X.semua && A.statusCabang(g) === "ok" && g.rutin);
     }).sort(function (a, b) { return namaBarang(a).toLowerCase() < namaBarang(b).toLowerCase() ? -1 : 1; });
     if (!q) h += '<button type="button" class="btn-s" data-ksm="1">' + (X.semua ? "Tutup daftar" : (X === CS ? "Lihat semua barang" : "Lihat semua barang yang aman")) + '</button>';
     if (L.length) h += '<div class="pk-hasil">' + L.map(function (g) {
-      return '<button type="button" ' + attr + '="' + g.gid + '"><span><b>' + esc(namaBarang(g)) + '</b><br><small class="hint">' + (g.nomor != null ? "No. " + g.nomor + " · " : "") + esc(g.orang) + (g.bayar ? ' · setor ' + rp(g.bayar) : '') + '</small></span><span class="tag ' + (g.aman ? "ok" : "wt") + '">' + (g.aman ? "+ Tambah" : X === CS ? "Tanya pusat dulu" : "Belum aman") + '</span></button>';
+      var s = A.statusCabang(g);
+      return '<button type="button" ' + attr + '="' + g.gid + '"><span><b>' + esc(namaBarang(g)) + '</b><br><small class="hint">' + (g.nomor != null ? "No. " + g.nomor + " · " : "") + esc(g.orang) + (g.bayar ? ' · setor ' + rp(g.bayar) : '') + '</small></span><span class="tag ' + (s === "ok" ? "ok" : "wt") + '">' + (s === "ok" ? "+ Tambah" : X === CS ? "Tanya pusat dulu" : s === "nego" ? "Harus dinego" : "Belum ada nomor") + '</span></button>';
     }).join("") + '</div>';
     else if (q) h += '<p class="hint">Tidak ketemu. Coba ketik nama mitranya.</p>';
     return h;
@@ -227,13 +228,13 @@
     var h = '<div class="m"><div class="mh"><b class="big">' + esc(D.nama) + ' by Aa Jidun</b><span class="tag ' + (tutup ? "ok" : "wt") + '">' + (tutup ? "Diterima" : "Berjalan") + '</span></div>' +
       '<p class="hint">' + (D.penjaga ? "Penjaga: " + esc(D.penjaga) + " · " : "") + tgl(D.tanggal) + '. Bawa diisi cabang dari nota mitra, sisa & basi juga dari HP cabang. Di sini bisa dicek dan dibetulkan.</p>';
     var ada = {}; D.baris.forEach(function (r) { ada[r.gid] = 1; });
-    var kurang = D.baris.filter(function (r) { var g = dariDaftar(CP, r.gid); return g && !g.aman; });
-    h += (kurang.length ? '<div class="banner"><b>' + kurang.length + ' mitra belum aman untuk cabang.</b> Untung pusat tipis atau tidak ada. Bawa yang setornya Rp 8.000 dulu, atau sepakati harga khusus cabang.</div>' : '') + '</div>';
+    var kurang = D.baris.filter(function (r) { var g = dariDaftar(CP, r.gid); return g && A.statusCabang(g) !== "ok"; });
+    h += (kurang.length ? '<div class="banner"><b>' + kurang.length + ' mitra belum aman untuk cabang.</b> Lihat tandanya di bawah: harus dinego atau belum ada nomor.</div>' : '') + '</div>';
     var tambah = CP.tambah.filter(function (g) { return !ada[g]; });
     D.baris.concat(tambah.map(function (g) { var x = dariDaftar(CP, g); return { gid: g, nama: x ? x.nama : "#" + g, bawa: null, baru: true }; })).forEach(function (r) {
       var gd = dariDaftar(CP, r.gid);
       h += '<div class="m' + (r.sisa != null ? " done" : "") + '"><div class="mh"><b>' + esc(r.nama) + '</b>' + (r.laku != null ? '<span class="tag ok">laku ' + r.laku + '</span>' : r.baru ? '<span class="tag wt">isi bawa</span>' : '') + '</div>' + produkKecil(CP, r) +
-        (gd && !gd.aman ? '<p class="hint cb-no">Belum aman: setor mitra ' + rp(gd.mitra) + ', cabang bayar ' + rp(gd.bayar) + '.</p>' : '') +
+        (gd && A.statusCabang(gd) !== "ok" ? '<p class="hint cb-no">' + (gd.nomor == null ? 'Belum ada nomor mitra.' : 'Harus dinego: setor mitra ' + rp(gd.mitra) + ', cabang bayar ' + rp(gd.bayar) + '.') + '</p>' : '') +
         '<div class="step"><span>Bawa</span><button type="button" data-kbm="' + r.gid + '" aria-label="Kurangi bawa"' + (tutup ? " disabled" : "") + '>−</button>' + kotak(r.bawa, "Bawa " + r.nama, 'data-kbw="' + r.gid + '"', tutup) +
         '<button type="button" data-kbp="' + r.gid + '" aria-label="Tambah bawa"' + (tutup ? " disabled" : "") + '>+</button></div>' +
         (r.baru ? '' : '<div class="step"><span>Sisa</span><span></span>' + kotak(r.sisa, "Sisa " + r.nama, 'data-kps="' + r.gid + '"', tutup) + '<span></span></div>' +
