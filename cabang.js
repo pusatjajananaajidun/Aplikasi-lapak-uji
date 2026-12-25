@@ -11,6 +11,7 @@
     var n = q.match(/^(?:no\.?\s*|#)?(\d{1,4})$/i); if (n && nomor != null) return +nomor === +n[1];
     return String(nama || "").toLowerCase().indexOf(q) >= 0;
   }
+  function cocokP(p, nama, q) { return window.cocokProduk ? window.cocokProduk(p, nama, q) : p.toLowerCase().indexOf(q) >= 0; }
   var A = null;          // alat dari app.js: api, esc, rp, toast, render, renderLatar, sesiHabis, S, keluar
   var CS = { data: null, busy: false, pesan: "", q: "", tambah: [] };          // akun cabang
   var CP = { sub: "hari", cab: null, data: null, busy: false, pesan: "", q: "", tambah: [], telat: false, uang: "",
@@ -31,12 +32,13 @@
   function namaBarang(g) { return g.produk.length ? g.produk.join(", ") : g.nama; }
   function pilihBarang(X, ada, attr) {
     var q = X.q.trim().toLowerCase(), h = "", L = daftar(X).filter(function (g) {
-      return !ada[g.gid] && X.tambah.indexOf(g.gid) < 0 && (q ? cocok(g.nama, g.nomor, q) || g.produk.join(" ").toLowerCase().indexOf(q) >= 0 : X.semua && A.statusCabang(g) === "ok" && g.rutin);
+      return !ada[g.gid] && X.tambah.indexOf(g.gid) < 0 && (q ? cocok(g.nama, g.nomor, q) || g.produk.some(function (p) { return cocokP(p, g.nama, q); }) : X.semua && A.statusCabang(g) === "ok" && g.rutin);
     }).sort(function (a, b) { return namaBarang(a).toLowerCase() < namaBarang(b).toLowerCase() ? -1 : 1; });
     if (!q) h += '<button type="button" class="btn-s" data-ksm="1">' + (X.semua ? "Tutup daftar" : (X === CS ? "Lihat semua barang" : "Lihat semua barang yang aman")) + '</button>';
     if (L.length) h += '<div class="pk-hasil">' + L.map(function (g) {
-      var s = A.statusCabang(g);
-      return '<button type="button" ' + attr + '="' + g.gid + '"><span><b>' + esc(namaBarang(g)) + '</b><br><small class="hint">' + (g.nomor != null ? "No. " + g.nomor + " · " : "") + esc(g.orang) + (g.bayar ? ' · setor ' + rp(g.bayar) : '') + '</small></span><span class="tag ' + (s === "ok" ? "ok" : "wt") + '">' + (s === "ok" ? "+ Tambah" : X === CS ? "Tanya pusat dulu" : s === "nego" ? "Harus dinego" : "Belum ada nomor") + '</span></button>';
+      // yang dicari ditulis duluan, sisanya cukup jumlahnya
+      var s = A.statusCabang(g), P = q ? g.produk.filter(function (p) { return cocokP(p, g.nama, q); }) : [], sisa = g.produk.length - P.length;
+      return '<button type="button" ' + attr + '="' + g.gid + '"><span><b>' + esc(P.length ? P.join(", ") : namaBarang(g)) + '</b>' + (P.length && sisa ? ' <small class="hint">+' + sisa + ' produk lain</small>' : '') + '<br><small class="hint">' + (g.nomor != null ? "No. " + g.nomor + " · " : "") + esc(g.orang) + (g.bayar ? ' · setor ' + rp(g.bayar) : '') + '</small></span><span class="tag ' + (s === "ok" ? "ok" : "wt") + '">' + (s === "ok" ? "+ Tambah" : X === CS ? "Tanya pusat dulu" : s === "nego" ? "Harus dinego" : "Belum ada nomor") + '</span></button>';
     }).join("") + '</div>';
     else if (q) h += '<p class="hint">Tidak ketemu. Coba ketik nama mitranya.</p>';
     return h;
@@ -434,11 +436,11 @@
       '<button type="button" class="pay" id="ca-hb">Simpan setoran cabang</button></div>';
     var berubah = Object.keys(CP.hm).length;
     h += '<div class="m"><b>Harga untuk mitra dari cabang</b><p class="hint">Per pcs laku di cabang. Biasanya sama dengan di pusat. Isi hanya untuk mitra yang minta beda (mis. Pa Rizal: cabang 8.000, pusat tetap 9.000). Berlaku mulai hari ini.</p>' +
-      '<input type="search" id="ca-q" placeholder="Cari mitra…" value="' + esc(CP.hq || "") + '">' +
-      R.mitra.filter(function (m) { return !CP.hq || m.nama.toLowerCase().indexOf(CP.hq.toLowerCase()) >= 0; }).slice(0, CP.hq ? 40 : 15).map(function (m) {
-        var v = CP.hm[m.gid] !== undefined ? CP.hm[m.gid] : (m.khusus ? m.mitra : null);
-        return '<div class="step"><span>' + esc(m.nama) + '<small class="hint" style="display:block">pusat ' + rp(m.setor) + ' · cabang setor ' + rp(m.bayar) + '</small></span><span></span>' + kotak(v, "Harga mitra cabang " + m.nama, 'data-khm="' + m.gid + '"') + '<span></span></div>';
-      }).join("") + (!CP.hq && R.mitra.length > 15 ? '<p class="hint">Cari nama untuk mitra lain.</p>' : '') +
+      '<input type="search" id="ca-q" placeholder="Cari nomor, nama mitra, atau produk…" value="' + esc(CP.hq || "") + '">' +
+      R.mitra.filter(function (m) { var g = dariDaftar(CP, m.gid); return !CP.hq || cocok(m.nama, g ? g.nomor : null, CP.hq); }).slice(0, CP.hq ? 40 : 15).map(function (m) {
+        var g = dariDaftar(CP, m.gid), v = CP.hm[m.gid] !== undefined ? CP.hm[m.gid] : (m.khusus ? m.mitra : null);
+        return '<div class="step"><span>' + (window.noTagMitra ? window.noTagMitra(g ? g.nomor : null) : '') + esc(m.nama) + (window.ketemuProduk ? window.ketemuProduk(m.nama, CP.hq) : '') + '<small class="hint" style="display:block">pusat ' + rp(m.setor) + ' · cabang setor ' + rp(m.bayar) + '</small></span><span></span>' + kotak(v, "Harga mitra cabang " + m.nama, 'data-khm="' + m.gid + '"') + '<span></span></div>';
+      }).join("") + (!CP.hq && R.mitra.length > 15 ? '<p class="hint">Cari dulu untuk mitra lain.</p>' : '') +
       '<label class="tg"><input type="checkbox" id="ca-sep"><span><b>Harga sudah disepakati dengan mitranya</b></span></label>' +
       '<button type="button" class="pay" id="ca-hm"' + (berubah ? "" : " disabled") + '>Simpan harga mitra' + (berubah ? " (" + berubah + ")" : "") + '</button></div>';
     box.innerHTML = h;

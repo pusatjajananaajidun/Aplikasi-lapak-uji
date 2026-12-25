@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "108 (25 Des, tanda cabang: aman, harus dinego, belum ada nomor)", VERSI_NO = "108";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "109 (25 Des, cari pakai nomor, nama mitra, atau produk apa pun)", VERSI_NO = "109";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -256,19 +256,41 @@
     api("produkUtama", {}).then(function (res) { if (res && res.ok && res.peta) { PU = res.peta; tulis(P_SIMPAN + "produkUtama", PU); } else PU_MUAT = false; })
       .catch(function () { PU_MUAT = false; });
   }
-  function cocokMitra(nama, nomor, q) {
-    q = String(q || "").trim().toLowerCase(); if (!q) return true;
+  // Satu aturan cari untuk semua layar: nomor (persis), nama mitra, atau produk apa pun di harga itu (bukan cuma yang utama).
+  // Kata boleh tidak berurutan ("sari mayo"). orang = true kalau nama-nya nama orang, jadi semua harganya ikut dicari.
+  function katalog() { return PR.data || (GC.simpan = GC.simpan || baca(P_SIMPAN + "c.produk") || {}); }
+  function adaKata(teks, w) { return (" " + teks).indexOf(" " + w) >= 0; }
+  function cocokProduk(produk, nama, q) {
+    var n = normProduk(q), p = normProduk(produk), m = normProduk(nama), W = n.split(" ");
+    return !!n && (p.indexOf(n) >= 0 || W.every(function (w) { return adaKata(p, w) || adaKata(m, w); }) && W.some(function (w) { return adaKata(p, w) && !adaKata(m, w); }));
+  }
+  function cocokNama(nama, q) {
+    var n = normProduk(q), m = normProduk(nama);
+    return String(nama || "").toLowerCase().indexOf(String(q).trim().toLowerCase()) >= 0 || !!n && (m.indexOf(n) >= 0 || n.split(" ").every(function (w) { return adaKata(m, w); }));
+  }
+  function produkKetemu(nama, q, orang) {
+    if (!String(q || "").trim() || nomorDari(q) != null) return [];
+    return (katalog().produk || []).filter(function (x) { return x.status !== "Berhenti" && (orang ? x.mitra === nama : x.golongan === nama || !x.golongan && x.mitra === orangDari(nama)) && cocokProduk(x.produk, nama, q); }).map(function (x) { return x.produk; });
+  }
+  function cocokMitra(nama, nomor, q, orang) {
+    q = String(q || "").trim(); if (!q) return true;
     var n = nomorDari(q); if (n != null && nomor != null) return +nomor === n;
-    if (String(nama || "").toLowerCase().indexOf(q) >= 0) return true;
-    if (nomor != null && String(PU[nomor] || "").indexOf(q) >= 0) return true;
-    // mitra tanpa nomor: produk utama dicari lewat nama orang (server 18b, kunci "n:<nama>")
-    return String(PU["n:" + String(nama || "").replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase()] || "").indexOf(q) >= 0;
+    if (cocokNama(nama, q) || produkKetemu(nama, q, orang).length || orang && golonganMitra(nama).some(function (m) { return cocokNama(m.nama, q); })) return true;
+    if (katalog().produk) return false;
+    // katalog belum termuat: pakai daftar ringkas per nomor / nama orang (server 18b, kunci "n:<nama>")
+    q = q.toLowerCase();
+    return String((nomor != null ? PU[nomor] : PU["n:" + orangDari(nama).toLowerCase()]) || "").indexOf(q) >= 0;
+  }
+  // Produk yang cocok, ditulis di bawah nama mitra di hasil cari (tidak diulang kalau sudah ada di namanya)
+  function ketemu(nama, q, orang) {
+    var m = normProduk(nama), L = produkKetemu(nama, q, orang).filter(function (p) { return m.indexOf(normProduk(p)) < 0; });
+    return L.length ? '<small class="ktm">' + esc(L.slice(0, 3).join(", ")) + (L.length > 3 ? " +" + (L.length - 3) : "") + '</small>' : "";
   }
   // Aman dibawa ke cabang = harga ke mitra paling tinggi 80% harga jual (8.000 dari 10.000, 4.000 dari 5.000).
   // Daftarnya dari server (23, termasuk harga khusus cabang per mitra); kalau belum ada, dihitung dari harga biasa hari ini.
   var GC = {};
   function daftarCabang() {
-    var d = PR.data || (GC.simpan = GC.simpan || baca(P_SIMPAN + "c.produk") || {}), M = (S.data && S.data.mitra) || [];
+    var d = katalog(), M = (S.data && S.data.mitra) || [];
     if (d.golongan) return d.golongan;
     if (GC.d !== d || GC.M !== M) GC = { simpan: GC.simpan, d: d, M: M, L: M.map(function (m) {
       return { gid: m.row, nama: m.nama, orang: orangDari(m.nama), nomor: m.nomor, jual: m.jual || 0, setor: m.harga, mitra: m.harga, bayar: Math.max(Math.round((m.jual || 0) * 0.9), Math.min(m.jual || 0, m.harga + 500)),
@@ -284,11 +306,11 @@
   function tandaCabang(g) { var s = statusCabang(g); return '<span class="tag ' + (s === "ok" ? "ok" : "wt") + '">' + KET_CABANG[s] + '</span>'; }
   function noTag(n) { return n == null ? "" : '<span class="no-m" title="Nomor nota">' + n + '</span>'; }
   function nomorOrang(o) { var x = ((S.data && S.data.mitra) || []).filter(function (m) { return m.nama.replace(/\s*\(.*\)\s*$/, "") === o && m.nomor != null; })[0]; return x ? x.nomor : null; }
-  window.cocokMitra = cocokMitra; window.noTagMitra = noTag;
+  window.cocokMitra = cocokMitra; window.cocokProduk = cocokProduk; window.ketemuProduk = ketemu; window.noTagMitra = noTag;
   function rowPagi(x) {
     var d = document.createElement("div"); d.className = "m" + (x.kirim ? " done" : "");
     d.className += " rp";
-    d.innerHTML = '<div class="nm"><b>' + noTag(x.nomor) + esc(x.nama) + '</b><small>' + (x.ukuran ? esc(x.ukuran) + " · " : "") + rp(x.harga) + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? ' · <span class="cb-ok">✓ cabang</span>' : '') + (x.tipe === "transfer" ? ' · <span class="tag tr">Transfer</span>' : '') + '</small></div>' +
+    d.innerHTML = '<div class="nm"><b>' + noTag(x.nomor) + esc(x.nama) + '</b><small>' + (x.ukuran ? esc(x.ukuran) + " · " : "") + rp(x.harga) + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? ' · <span class="cb-ok">✓ cabang</span>' : '') + (x.tipe === "transfer" ? ' · <span class="tag tr">Transfer</span>' : '') + '</small>' + ketemu(x.nama, S.q) + '</div>' +
       '<div class="step"><button type="button" aria-label="Kurangi">−</button>' + kotak(x.kirim, "Kirim " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
     var b = d.querySelectorAll(".step button"), v = function () { return x.kirim || 0; };
     b[0].onclick = function () { if (v() > 0) catat(x, "kirim", v() - 1); };
@@ -403,7 +425,7 @@
     var bayar = st === "Lunas Cash", tahan = st === "Belum Bayar", sc = sisaCabang(x), tanpaPusat = !x.kirim && sc.L.length, cabSaja = tanpaPusat && !x.saldo;
     d.className = "m" + (bayar || tahan ? " done" : "") + (GERAK.kartu[x.row] ? " " + GERAK.kartu[x.row] : "");
     var tag = x.tipe === "transfer" ? '<span class="tag tr">Transfer</span>' : bayar ? '<span class="tag ok">' + (c.bayar < 0 ? "Lunas ✓" : "Dibayar ✓") + '</span>' : tahan ? '<span class="tag wt">' + (c.bayar < 0 ? "Potong besok" : "Ditahan ke besok") + '</span>' : st ? '<span class="tag wt">' + esc(st) + '</span>' : '';
-    var h = '<div class="mh"><b>' + noTag(x.nomor) + esc(x.nama) + '</b>' + tag + tombolLaporan(x) + '</div>' +
+    var h = '<div class="mh"><b>' + noTag(x.nomor) + esc(x.nama) + '</b>' + tag + tombolLaporan(x) + '</div>' + ketemu(x.nama, S.q) +
       (tanpaPusat ? '' : '<div class="step"><span>Sisa (kirim ' + (x.kirim || 0) + ')</span><button type="button" aria-label="Kurangi">−</button>' + kotak(x.sisa, "Sisa " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>') + sc.h;
     if (cabSaja) { /* hanya dibawa ke cabang hari ini */ }
     else if (c.laku != null || (!x.kirim && x.saldo)) {
@@ -955,7 +977,7 @@
       S.data.mitra.forEach(function (m) { var o = m.nama.replace(/\s*\(.*\)\s*$/, ""); if (!ada[o]) { ada[o] = 1; orang.push(o); } });
       h += '<div class="m"><b>Laporan mitra</b><p class="hint">Pilih mitra: laporannya per minggu atau per tanggal. Angka masuk/sisa bisa diubah, dan pembayaran bisa dicatat lengkap dengan notanya.</p>' +
         '<input type="search" id="u-q" placeholder="Cari nama, nomor, atau produk…" value="' + esc(U.q) + '" autocomplete="off"></div>';
-      orang.filter(function (o) { return cocokMitra(o, nomorOrang(o), q); }).sort().forEach(function (o) { h += '<button type="button" class="pr-row u-pil" data-un="' + esc(o) + '"><span><b>' + noTag(nomorOrang(o)) + esc(o) + '</b></span><span class="hint">›</span></button>'; });
+      orang.filter(function (o) { return cocokMitra(o, nomorOrang(o), q, true); }).sort().forEach(function (o) { h += '<button type="button" class="pr-row u-pil" data-un="' + esc(o) + '"><span><b>' + noTag(nomorOrang(o)) + esc(o) + '</b>' + ketemu(o, q, true) + '</span><span class="hint">›</span></button>'; });
       box.innerHTML = h;
       var qi = box.querySelector("#u-q"); qi.oninput = function () { U.q = qi.value; var p = qi.selectionStart; render(); var n2 = document.getElementById("u-q"); if (n2) { n2.focus(); n2.setSelectionRange(p, p); } };
       box.querySelectorAll("[data-un]").forEach(function (b) { b.onclick = function () { U.nama = b.dataset.un; muatUbah(); }; });
@@ -1237,8 +1259,8 @@
     var hasil = S.data.mitra.filter(function (m) { return cocokMitra(m.nama, m.nomor, q); })
       .sort(function (a, b) { return (b.kirim ? 1 : 0) - (a.kirim ? 1 : 0) || a.nama.localeCompare(b.nama); }).slice(0, q ? 8 : 5);
     return '<label class="datepick" style="flex-direction:column;align-items:stretch">Siapa yang ambil?<input type="search" id="pk-q" placeholder="Ketik nama, nomor, atau produk" value="' + esc(F.q || "") + '" autocomplete="off"></label>' +
-      '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-pm="' + m.row + '"><span>' + noTag(m.nomor) + esc(m.nama) + '</span>' + (m.kirim ? '<span class="tag ok">Setor hari ini</span>' : '') + '</button>'; }).join("")
-        : '<p class="hint">Tidak ada mitra dengan nama itu.</p>') + '</div>';
+      '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (m) { return '<button type="button" data-pm="' + m.row + '"><span>' + noTag(m.nomor) + esc(m.nama) + ketemu(m.nama, q) + '</span>' + (m.kirim ? '<span class="tag ok">Setor hari ini</span>' : '') + '</button>'; }).join("")
+        : '<p class="hint">Tidak ketemu. Coba nomor, nama mitra, atau produknya.</p>') + '</div>';
   }
 
   /* ---------- Kas harian & pengeluaran (semua petugas) ---------- */
@@ -1989,9 +2011,9 @@
   }
   function formPesanan(box) {
     var F2 = PS.form, baru = !F2.id, jajan = F2.items.reduce(function (a, x) { return a + x.qty * x.harga; }, 0), total = jajan + (F2.kirim ? F2.kirim.ongkir || 0 : 0);
-    var q = normProduk(PS.cari), hasil = q && PR.data ? PR.data.produk.filter(function (x) { return x.status !== "Berhenti" && (normProduk(x.produk).indexOf(q) >= 0 || normProduk(x.mitra).indexOf(q) >= 0); }).slice(0, 8) : [];
+    var q = normProduk(PS.cari), hasil = q && PR.data ? PR.data.produk.filter(function (x) { return x.status !== "Berhenti" && cocokDi(x, PS.cari); }).slice(0, 12) : [];
     // mitra yang belum punya produk di katalog tetap harus bisa dipilih
-    var adaDiHasil = hasil.map(function (x) { return x.mitra; }), hasilM = q ? (S.data.mitra || []).map(function (m, j) { return [m, j]; }).filter(function (z) { var dasar = z[0].nama.replace(/\s*\(.*\)\s*$/, "").trim(); return (nomorDari(PS.cari) != null ? +z[0].nomor === nomorDari(PS.cari) : normProduk(z[0].nama).indexOf(q) >= 0) && adaDiHasil.indexOf(dasar) < 0; }).slice(0, 6) : [];
+    var adaDiHasil = hasil.map(function (x) { return x.mitra; }), hasilM = q ? (S.data.mitra || []).map(function (m, j) { return [m, j]; }).filter(function (z) { var dasar = z[0].nama.replace(/\s*\(.*\)\s*$/, "").trim(); return cocokMitra(z[0].nama, z[0].nomor, PS.cari) && adaDiHasil.indexOf(dasar) < 0; }).slice(0, 6) : [];
     var h = '<div class="m"><button type="button" class="btn-s" id="pf2-kembali" style="align-self:flex-start">‹ Kembali</button><b>' + (baru ? "Pesanan baru" : "Ubah pesanan") + '</b>' +
       '<div class="frm"><label class="w15">Nama pemesan<input id="pf2-nm" value="' + esc(F2.nama) + '" placeholder="mis. Bu Ani (arisan)"></label><label class="w15">No WA<input id="pf2-wa" inputmode="tel" value="' + esc(F2.wa) + '"></label>' +
       '<label class="w15">Tanggal ambil / kirim<input type="date" id="pf2-tg" value="' + esc(F2.tgl) + '"></label><label class="w15">Jam<input type="time" id="pf2-jm" value="' + esc(F2.jam) + '"></label></div>' +
@@ -2001,14 +2023,14 @@
       h += '<div class="ps-it"><div class="mh"><span><b>' + (x.mitra ? esc(x.mitra) : "Mitra belum dipilih") + '</b></span><button type="button" class="btn-s" data-ix="' + i + '" aria-label="Hapus ' + esc(x.produk || x.mitra) + '">✕</button></div>' +
         (x.mitra ? '<button type="button" class="btn-s" data-img="' + i + '" style="align-self:flex-start">Ganti mitra</button>' : (function () {
           var q = String((PS.cm || {})[i] || "").toLowerCase().trim(), hasil = q ? (S.data.mitra || []).map(function (m, j) { return [m, j]; }).filter(function (z) { return cocokMitra(z[0].nama, z[0].nomor, q); }).slice(0, 6) : [];
-          return '<input type="search" data-ims="' + i + '" placeholder="Cari mitra pembuat, mis. risma" value="' + esc((PS.cm || {})[i] || "") + '" autocomplete="off" aria-label="Cari mitra pembuat">' +
-            (q ? '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (z) { return '<button type="button" data-imp="' + i + '|' + z[1] + '"><span>' + esc(z[0].nama) + '<br><small class="hint">setor ' + rp(z[0].harga) + '</small></span><span class="tag ok">Pilih</span></button>'; }).join("") : '<p class="hint" style="padding:8px">Tidak ada mitra dengan nama itu.</p>') + '</div>' : '');
+          return '<input type="search" data-ims="' + i + '" placeholder="Mitra pembuat: nomor, nama, atau produk" value="' + esc((PS.cm || {})[i] || "") + '" autocomplete="off" aria-label="Cari mitra pembuat">' +
+            (q ? '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (z) { return '<button type="button" data-imp="' + i + '|' + z[1] + '"><span>' + noTag(z[0].nomor) + esc(z[0].nama) + ketemu(z[0].nama, q) + '<br><small class="hint">setor ' + rp(z[0].harga) + '</small></span><span class="tag ok">Pilih</span></button>'; }).join("") : '<p class="hint" style="padding:8px">Tidak ada mitra dengan nama itu.</p>') + '</div>' : '');
         })()) +
         '<div class="frm"><label class="w3">Nama produk yang dipesan<input data-ip="' + i + '" value="' + esc(x.produk) + '" placeholder="mis. Sandwich katsu"' + (x.produk ? '' : ' class="kosong"') + '></label><label>Jumlah<input inputmode="numeric" data-iq="' + i + '" value="' + x.qty + '"></label><label>Harga jual/pcs<input inputmode="numeric" data-ih="' + i + '" value="' + x.harga + '"></label><label>Harga ke mitra/pcs<input inputmode="numeric" data-is="' + i + '" value="' + x.setor + '"></label></div>' + petunjukHarga(x) + '</div>';
     });
-    h += '<input type="search" id="pf2-cari" placeholder="Cari mitra atau produk, mis. risma / risol" value="' + esc(PS.cari) + '" autocomplete="off">';
-    if (q) h += '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (x, i) { return '<button type="button" data-ad="' + i + '"><span>' + esc(x.produk) + '<br><small class="hint">' + esc(x.mitra) + ' · ' + esc(x.status) + (x.harga ? " · " + rp(x.harga) : "") + '</small></span><span class="tag ok">+ Tambah</span></button>'; }).join("") : '') +
-      hasilM.map(function (z) { return '<button type="button" data-am="' + z[1] + '"><span>' + esc(z[0].nama) + '<br><small class="hint">mitra · belum ada produk di katalog · setor ' + rp(z[0].harga) + '</small></span><span class="tag ok">+ Pilih</span></button>'; }).join("") +
+    h += '<input type="search" id="pf2-cari" placeholder="Cari nomor, nama mitra, atau produk…" value="' + esc(PS.cari) + '" autocomplete="off">';
+    if (q) h += '<div class="pk-hasil">' + (hasil.length ? hasil.map(function (x, i) { return '<button type="button" data-ad="' + i + '"><span>' + esc(x.produk) + '<br><small class="hint">' + noTag(nomorOrang(x.mitra)) + esc(x.mitra) + ' · ' + esc(x.status) + (x.harga ? " · " + rp(x.harga) : "") + '</small></span><span class="tag ok">+ Tambah</span></button>'; }).join("") : '') +
+      hasilM.map(function (z) { return '<button type="button" data-am="' + z[1] + '"><span>' + noTag(z[0].nomor) + esc(z[0].nama) + '<br><small class="hint">mitra · belum ada produk di katalog · setor ' + rp(z[0].harga) + '</small></span><span class="tag ok">+ Pilih</span></button>'; }).join("") +
       '<button type="button" id="pf2-manual"><span>Tambah "' + esc(PS.cari) + '" (belum ada di katalog)</span></button></div>';
     var pcs = F2.items.reduce(function (a, x) { return a + (x.qty || 0); }, 0), kurang = (F2.jam || "") > JAM_MIN_PESAN && pcs < MIN_PCS_SIANG;
     h += '<p class="hint">Diambil di lapak. Pembeli yang mau pakai GoSend/Grab pesan sendiri; kita kasih alamat lapak waktu pesanan siap.</p>';
@@ -2099,26 +2121,25 @@
       if (lain.length || !gol.length) h += '<div class="m"><b>' + (gol.length ? "Belum masuk harga mana pun" : "Produk") + '</b>' + (lain.length && gol.length ? '<p class="hint">Pencet Ubah, lalu pilih harganya.</p>' : '') + lain.map(baris).join("") + (gol.length ? "" : kotakTambah("", 0)) + '</div>';
     } else {
       var q = normProduk(PR.q);
-      h += '<div class="m"><input type="search" id="pr-q" placeholder="Cari produk atau mitra, mis. risol" value="' + esc(PR.q) + '" autocomplete="off">' +
+      h += '<div class="m"><input type="search" id="pr-q" placeholder="Cari nomor, nama mitra, atau produk…" value="' + esc(PR.q) + '" autocomplete="off">' +
         '<div class="who-k">' + [["", "Semua"], ["aman", "Untuk cabang"]].concat(D.status.map(function (x) { return [x, x]; })).map(function (x) { return '<button type="button" data-pf="' + esc(x[0]) + '" class="' + (PR.f === x[0] ? "on" : "") + '">' + esc(x[1]) + '</button>'; }).join("") + '</div></div>';
-      if (PR.f === "aman") h += daftarAman(daftarCabang(), q);
+      if (PR.f === "aman") h += daftarAman(daftarCabang(), PR.q);
       else if (q || PR.f) {
-        var cocok = D.produk.filter(function (x) { return (!PR.f || x.status === PR.f) && (!q || normProduk(x.produk).indexOf(q) >= 0 || normProduk(x.mitra).indexOf(q) >= 0); }), g = {}, urut = [];
+        var cocok = D.produk.filter(function (x) { return (!PR.f || x.status === PR.f) && (!q || PR.f && cocokDi(x, PR.q) || cocokProduk(x.produk, x.mitra, PR.q)); }), g = {}, urut = [];
+        // nomor atau nama mitra yang cocok: tampil sebagai mitra dengan semua produknya, bukan satu kartu per produk
+        var M = q && !PR.f ? D.mitra.filter(function (m) { var n = nomorDari(PR.q), no = nomorOrang(m.nama); return n != null && no != null ? no === n : cocokNama(m.nama, PR.q); }) : [];
         cocok.forEach(function (x) { var k = normProduk(x.produk); if (!g[k]) { g[k] = []; urut.push(k); } g[k].push(x); });
-        h += '<p class="prog"><span>' + urut.length + ' produk ditemukan</span><span>' + cocok.length + ' dari mitra</span></p>';
-        if (!urut.length) h += '<p class="hint">Belum ada mitra yang punya produk itu.</p>';
+        if (M.length) h += '<p class="prog"><span>' + M.length + ' mitra ditemukan</span></p><div class="m">' + M.map(barisMitra).join("") + '</div>';
+        if (urut.length || !M.length) h += '<p class="prog"><span>' + urut.length + ' produk ditemukan</span><span>' + cocok.length + ' dari mitra</span></p>';
+        if (!urut.length && !M.length) h += '<p class="hint">Tidak ketemu. Coba nomor, nama mitra, atau produknya.</p>';
         urut.forEach(function (k) {
           h += '<div class="m"><div class="mh"><b>' + esc(g[k][0].produk) + '</b><span class="tag">' + g[k].length + ' mitra</span></div>' + g[k].map(function (x) {
-            return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(x.mitra) + '"><b>' + esc(x.mitra) + '</b><small class="hint">' + (x.harga ? rp(x.harga) : "harga belum diisi") + '</small></button><span class="pr-act">' + pilProduk(x) + tombolWa(waOf[x.mitra], "WA") + '</span></div>';
+            return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(x.mitra) + '"><b>' + noTag(nomorOrang(x.mitra)) + esc(x.mitra) + '</b><small class="hint">' + (x.harga ? rp(x.harga) : "harga belum diisi") + '</small></button><span class="pr-act">' + pilProduk(x) + tombolWa(waOf[x.mitra], "WA") + '</span></div>';
           }).join("") + '</div>';
         });
       } else {
         h += '<p class="prog"><span>' + D.mitra.length + ' mitra · ' + D.produk.length + ' produk</span><span>Pencet mitra untuk lihat produknya</span></p><div class="m">';
-        var amanOrang = {}; daftarCabang().forEach(function (g) { if (statusCabang(g) === "ok") amanOrang[g.orang] = 1; });
-        D.mitra.forEach(function (m) {
-          var L = D.produk.filter(function (x) { return x.mitra === m.nama; });
-          h += '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(m.nama) + '"><b>' + esc(m.nama) + '</b><small class="hint">' + (L.length ? L.slice(0, 4).map(function (x) { return esc(x.produk); }).join(", ") + (L.length > 4 ? " +" + (L.length - 4) : "") : "Belum ada produk") + (amanOrang[m.nama] ? ' · <span class="cb-ok">aman cabang</span>' : '') + '</small></button><span class="pr-act">' + tombolWa(m, "WA") + '</span></div>';
-        });
+        D.mitra.forEach(function (m) { h += barisMitra(m); });
         h += '</div>';
       }
     }
@@ -2154,6 +2175,12 @@
         simpanProduk(p, p.produk + " disimpan");
       };
     }
+  }
+  // Produk katalog ini cocok dengan yang dicari: nomor mitranya, nama mitranya, atau produknya
+  function cocokDi(x, q) { var n = nomorDari(q), no = nomorOrang(x.mitra); return n != null && no != null ? no === n : cocokNama(x.mitra, q) || cocokProduk(x.produk, x.mitra, q); }
+  function barisMitra(m) {
+    var L = PR.data.produk.filter(function (x) { return x.mitra === m.nama && x.status !== "Berhenti"; }), aman = daftarCabang().some(function (g) { return g.orang === m.nama && statusCabang(g) === "ok"; });
+    return '<div class="pr-row"><button type="button" class="pr-link" data-pm="' + esc(m.nama) + '"><b>' + noTag(nomorOrang(m.nama)) + esc(m.nama) + '</b><small class="hint">' + (L.length ? L.slice(0, 4).map(function (x) { return esc(x.produk); }).join(", ") + (L.length > 4 ? " +" + (L.length - 4) : "") : "Belum ada produk") + (aman ? ' · <span class="cb-ok">aman cabang</span>' : '') + '</small></button><span class="pr-act">' + tombolWa(m, "WA") + '</span></div>';
   }
   // Baris laporan harian milik orang ini = golongan harga (mis. "Pa Yoga" Extra Large Rp 9.000); produk ikut harga golongannya
   function golonganMitra(nm) { return (S.data && S.data.mitra || []).filter(function (m) { return orangDari(m.nama) === nm; }); }
@@ -2192,7 +2219,7 @@
   }
   // Mitra yang titip 2 minggu terakhir, dibagi: aman, harus dinego, belum ada nomor
   function daftarAman(G, q) {
-    var L = G.filter(function (g) { return g.rutin && (!q || normProduk(g.nama + " " + g.produk.join(" ")).indexOf(q) >= 0); }).sort(function (a, b) { return a.mitra - b.mitra || (a.orang < b.orang ? -1 : 1); });
+    var L = G.filter(function (g) { return g.rutin && cocokMitra(g.nama, g.nomor, q); }).sort(function (a, b) { return a.mitra - b.mitra || (a.orang < b.orang ? -1 : 1); });
     return [["ok", "Setor paling tinggi Rp 8.000 (jajanan Rp 5.000: setor Rp 4.000), jadi cabang cukup bayar Rp 9.000."],
       ["nego", "Nego dulu ke Rp 8.000. Kalau cuma untuk cabang, isi harga khususnya di Cabang › Atur cabang."],
       ["nomor", "Kasih nomor dulu di Kelola › nama mitra › Nomor nota."]].map(function (z) {
@@ -2368,7 +2395,7 @@
         var b = dasarOrang(D, x), np = produkOf(x.nama).length;
         var lolos = f === "aktif" ? b.status !== "Berhenti" : f === "tr" ? b.cara === "Transfer" : f === "kosong" ? !np && b.status !== "Berhenti" : b.status === "Berhenti";
         var no = x.rows.length ? D.mitra[x.rows[0]].nomor : null;
-        return lolos && (cocokMitra(x.nama, no, q) || nomorDari(q) == null && x.rows.some(function (i) { return D.mitra[i].nama.toLowerCase().indexOf(q) >= 0; }));
+        return lolos && (cocokMitra(x.nama, no, q, true) || nomorDari(q) == null && x.rows.some(function (i) { return cocokNama(D.mitra[i].nama, q); }));
       });
       var hitungF = function (ff) { var K0 = K.fm; K.fm = ff; var n = 0; semua.forEach(function (x) { var b = dasarOrang(D, x), np = produkOf(x.nama).length; if (ff === "aktif" ? b.status !== "Berhenti" : ff === "tr" ? b.cara === "Transfer" : ff === "kosong" ? !np && b.status !== "Berhenti" : b.status === "Berhenti") n++; }); K.fm = K0; return n; };
       h += '<div class="m"><div class="mh"><b>Mitra</b><button type="button" class="btn-s" id="k-baru">+ Mitra baru</button></div>' +
@@ -2376,7 +2403,7 @@
         '<div class="who-k">' + [["aktif", "Aktif"], ["tr", "Transfer"], ["kosong", "Belum ada produk"], ["off", "Berhenti"]].map(function (z) { return '<button type="button" data-fm="' + z[0] + '" class="' + (f === z[0] ? "on" : "") + '">' + z[1] + ' ' + hitungF(z[0]) + '</button>'; }).join("") + '</div>' +
         '<div class="pk-hasil">' + cocok.map(function (x) {
           var b = dasarOrang(D, x), np = produkOf(x.nama).length, gols = x.rows.map(function (i) { return golNama(D.mitra[i].nama) || D.mitra[i].ukuran; });
-          return '<button type="button" data-ko="' + esc(x.nama) + '"><span>' + noTag(x.rows.length ? D.mitra[x.rows[0]].nomor : null) + esc(x.nama) + '<br><small class="hint">' + esc(gols.join(" · ")) + ' · ' + (PR.data ? (np ? np + " produk" : '<span style="color:var(--warn)">belum ada daftar produk</span>') : "…") + '</small></span><span class="tag ' + (b.status === "Berhenti" ? "wt" : b.cara === "Transfer" ? "tr" : "ok") + '">' + (b.status === "Berhenti" ? "Berhenti" : b.cara) + '</span></button>';
+          return '<button type="button" data-ko="' + esc(x.nama) + '"><span>' + noTag(x.rows.length ? D.mitra[x.rows[0]].nomor : null) + esc(x.nama) + ketemu(x.nama, K.q, true) + '<br><small class="hint">' + esc(gols.join(" · ")) + ' · ' + (PR.data ? (np ? np + " produk" : '<span style="color:var(--warn)">belum ada daftar produk</span>') : "…") + '</small></span><span class="tag ' + (b.status === "Berhenti" ? "wt" : b.cara === "Transfer" ? "tr" : "ok") + '">' + (b.status === "Berhenti" ? "Berhenti" : b.cara) + '</span></button>';
         }).join("") + (cocok.length ? "" : '<p class="hint">Tidak ada mitra.</p>') + '</div></div>';
       return h;
     }
@@ -2497,9 +2524,9 @@
         '<p class="hint">Link ini rahasia, kirim ke mitranya masing-masing. Jangan dibagikan di grup.</p>';
       urut.forEach(function (kd) {
         var L = grup[kd], nm = L[0].nama.replace(/\s*\(.*\)\s*$/, ""), m = L[0], u = linkMitra(kd);
-        if (ql && L.every(function (x) { return !cocokMitra(x.nama, x.nomor, ql); })) return;
+        if (ql && L.every(function (x) { return !cocokMitra(x.nama, x.nomor, ql) && !cocokMitra(nm, x.nomor, ql, true); })) return;
         // Nama dan kode bisa dipencet: buka laporan mitra di tab baru, aplikasi tetap terbuka
-        h += '<div class="pr-row"><a class="pr-link" href="' + esc(u) + '" target="_blank" rel="noopener"><b>' + noTag(m.nomor) + esc(nm) + '</b><small class="hint">' + (L.length > 1 ? L.map(function (x) { return esc((x.nama.match(/\(([^)]*)\)\s*$/) || [0, x.nama])[1]); }).join(", ") + " · " : "") + esc(kd) + ' · <span class="buka">Buka laporan ›</span></small></a><span class="pr-act"><button type="button" class="wa-btn" data-sp="' + encodeURIComponent(pesanLink(nm, u)) + '">Salin pesan</button></span></div>';
+        h += '<div class="pr-row"><a class="pr-link" href="' + esc(u) + '" target="_blank" rel="noopener"><b>' + noTag(m.nomor) + esc(nm) + '</b>' + ketemu(nm, ql, true) + '<small class="hint">' + (L.length > 1 ? L.map(function (x) { return esc((x.nama.match(/\(([^)]*)\)\s*$/) || [0, x.nama])[1]); }).join(", ") + " · " : "") + esc(kd) + ' · <span class="buka">Buka laporan ›</span></small></a><span class="pr-act"><button type="button" class="wa-btn" data-sp="' + encodeURIComponent(pesanLink(nm, u)) + '">Salin pesan</button></span></div>';
       });
       if (tanpa.length) h += '<p class="hint">Belum punya link laporan: ' + tanpa.map(function (m) { return esc(m.nama); }).join(", ") + '.</p>';
       h += '</div>';

@@ -633,3 +633,7 @@ body{padding-top:calc(12px + var(--atas))}
 /* Tanda aman untuk cabang (v107) */
 .cb-ok{color:var(--ok);font-weight:600;white-space:nowrap}
 .cb-no{color:var(--warn);font-weight:600;font-size:13px}
+/* Produk yang cocok di hasil cari (v109) */
+#app .ktm,#list .m.rp .nm .ktm{display:block;color:var(--leaf);font-weight:600;font-size:13px}
+.ktm+br{display:none}
+.step .no-m{color:#fff;font-size:12px}
