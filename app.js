@@ -320,7 +320,7 @@
   }
   function rowPagi(x) {
     var d = document.createElement("div"), pn = pecah(x.nama); d.className = "m br" + (x.kirim ? " ada" : "");
-    d.innerHTML = noK(x.nomor) + '<div class="bn"><b>' + esc(pn[0]) + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + rp(x.harga) + '</span>' + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? titikCabang("ok") : '') + '</small>' + ketemu(x.nama, S.q) + '</div>' +
+    d.innerHTML = noK(x.nomor) + '<div class="bn"><b>' + esc(pn[0]) + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? titikCabang("ok") : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + rp(x.harga) + '</span></small>' + ketemu(x.nama, S.q) + '</div>' +
       '<div class="step"><button type="button" aria-label="Kurangi">−</button>' + kotak(x.kirim, "Kirim " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
     var b = d.querySelectorAll(".step button"), v = function () { return x.kirim || 0; };
     b[0].onclick = function () { if (v() > 0) catat(x, "kirim", v() - 1); };
@@ -472,7 +472,7 @@
       d.onclick = function () { S.buka = S.buka || {}; S.buka[kunci] = 1; daftar(); }; return d;
     }
     var lap = S.sesi && S.sesi.peran !== "cabang", kos = x.kirim && x.sisa == null;   // belum diisi: tombol kurang jadi "Habis"
-    var h = noK(x.nomor) + (lap ? '<button type="button" class="bn ke-lap" aria-label="Laporan dan bayar ' + esc(x.nama) + '">' : '<div class="bn">') + '<b>' + esc(pn[0]) + (lap ? ' <i class="ke">›</i>' : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + (!x.kirim ? "tidak setor hari ini" : c.laku == null ? "masuk " + x.kirim : "laku " + c.laku + "/" + x.kirim) + '</span>' + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + '</small>' + ketemu(x.nama, S.q) + (lap ? '</button>' : '</div>') +
+    var h = noK(x.nomor) + (lap ? '<button type="button" class="bn ke-lap" aria-label="Laporan dan bayar ' + esc(x.nama) + '">' : '<div class="bn">') + '<b>' + esc(pn[0]) + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (lap ? ' <i class="ke">›</i>' : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + (!x.kirim ? "tidak setor hari ini" : c.laku == null ? "masuk " + x.kirim : "laku " + c.laku + "/" + x.kirim) + '</span></small>' + ketemu(x.nama, S.q) + (lap ? '</button>' : '</div>') +
       (tanpaPusat ? '' : '<div class="step' + (kos ? " kos" : "") + '"><button type="button" aria-label="' + (kos ? "Habis, sisa 0" : "Kurangi") + '">' + (kos ? "Habis" : "−") + '</button>' + kotak(x.sisa, "Sisa " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>') + '<div class="sb">' + (st && !polos && x.tipe !== "transfer" ? '<div class="sa">' + tag + '</div>' : '') + sc.h;
     if (polos) h += x.tipe === "transfer" ? '<div class="rh"><span>' + c.laku + ' × ' + rp(x.harga) + '</span><span class="tx">Transfer <b>' + rp(c.bayar) + '</b></span></div>' : '';
     if (cabSaja) { /* hanya dibawa ke cabang hari ini */ }

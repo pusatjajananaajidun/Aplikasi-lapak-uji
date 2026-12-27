@@ -929,3 +929,4 @@ html.g .ut:first-child:not(:only-child){white-space:normal}   /* nama produk pan
   html.g .besar .sr .pay{font-size:14px;padding:0 4px}
   html.g .besar .sr .hold{padding:0 6px}
 }
+html.g .bn .tx{font-size:12px;font-weight:700}
