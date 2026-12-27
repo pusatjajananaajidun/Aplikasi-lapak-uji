@@ -698,7 +698,7 @@ html.g .list.satu,html.g .rkl{display:block;background:var(--card);border-radius
 html.g #rekap.list{display:block;background:none;box-shadow:none;padding:0;overflow:visible}
 html.g .br{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:11px 14px 11px 12px;border:0;border-radius:0;background:none;position:relative;min-height:66px}
 html.g .br + .br::before{content:"";position:absolute;top:0;left:50px;right:14px;height:1px;background:var(--line)}
-html.g .nk{font-size:14px;font-weight:600;color:#8A9795;text-align:center;font-variant-numeric:tabular-nums}
+html.g .nk{font-size:14px;font-weight:600;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 html.g .bn{min-width:0;text-align:left;border:0;background:none;padding:0;color:inherit;font:inherit}
 html.g .bn b{display:block;font:700 16px/1.3 var(--fb);letter-spacing:-.01em}
 html.g .bn small,html.g .ba small{display:block;font-size:14px;line-height:1.35;color:var(--muted);font-weight:500}
@@ -727,7 +727,7 @@ html.g .hint{font-size:14px}
 /* menu bawah */
 html.g .bnav button.on{color:var(--pri)}
 html.g .bnav button.on::before{display:none}
-html.g .bnav .nb{background:#D9600B;font-size:12px;min-width:18px}
+html.g .bnav .nb{background:#B4540A;color:#fff;font-size:12px;min-width:18px}
 html.g .kp{color:#fff;padding-bottom:60px;background:radial-gradient(120% 90% at 100% 0,rgba(94,234,212,.34),rgba(94,234,212,0) 60%),linear-gradient(155deg,#0A4741,#0F766E 70%,#12867C)}
 html.g .kp-b{background:rgba(255,255,255,.15)}
 html.g .rg-g{background:rgba(255,255,255,.22)}html.g .rg-g b{background:#fff}
@@ -930,3 +930,60 @@ html.g .ut:first-child:not(:only-child){white-space:normal}   /* nama produk pan
   html.g .besar .sr .hold{padding:0 6px}
 }
 html.g .bn .tx{font-size:12px;font-weight:700}
+
+/* ===== Versi 116 (27 Des 2026): Barang masuk ringkas, daftar Hari ini, bayar per mitra, absen satu layar ===== */
+html.g .kp-l{display:flex;align-items:center;gap:10px;min-width:0}   /* satu baris: tinggi kepala tidak boleh berubah waktu "Mengirim…" */
+html.g .kp-t{flex:none}
+html.g .kp-s{min-width:0}html.g .kp-s > i{flex:none}
+html.g .kp-s > span{overflow:hidden;text-overflow:ellipsis}
+html.g .kp-s.wait{padding:2px 8px}
+html.g .kp-h{height:40px;border:0;border-radius:14px;padding:0 12px;background:rgba(255,255,255,.15);color:#fff;font:600 13px var(--fb);white-space:nowrap}
+html.g .kp-h b{font-weight:800;font-variant-numeric:tabular-nums}
+html.g .kp-h.ada{background:#FFE7C2;color:#6B3600}
+html.g .besar .kp-s:not(.wait) > span{display:none}
+html.g .besar .kp-h{padding:0 10px}html.g .besar .kp-h > span{display:none}html.g .besar .kp-h::before{content:"✓ "}
+@media (max-width:374px){html.g .kp-h > span{display:none}html.g .kp-h::before{content:"✓ "}}
+/* Masuk: ringkasan satu baris, tombol Cabang di sebelah kotak cari */
+html.g .kp2.rapat{margin-top:8px;align-items:baseline}
+html.g .kp2.rapat .rg-a b,html.g .kp2.rapat .rg-s b{display:inline;font-size:20px;font-weight:800;letter-spacing:-.02em;margin-right:6px}
+html.g .kp2.rapat .rg-a em{font-size:14px}
+html.g .kp2.rapat .rg-s b{font-size:16px;margin-right:5px}
+html.g .isi > .qbox{display:flex;gap:8px}
+html.g .qbox .qb{position:relative;flex:1;min-width:0}
+html.g .isi > .qbox .qb svg{top:50%}
+html.g .isi > .qbox .qb button{top:0;bottom:0}
+html.g .isi > .qbox #cab-mode{position:static;flex:none;width:auto;height:48px;display:flex;align-items:center;gap:6px;padding:0 14px;border-radius:14px;background:var(--card);color:var(--ink);font:600 14px var(--fb);box-shadow:0 1px 2px rgba(16,40,36,.05)}
+html.g .isi > .qbox #cab-mode svg{position:static;margin:0;width:18px;height:18px;stroke:currentColor}
+html.g .isi > .qbox #cab-mode.on{background:var(--ink);color:var(--bg)}
+html.g .br .step.km button:first-child{width:54px;height:42px;margin:2px 0 2px 2px;font-size:16px;line-height:1.1;white-space:nowrap}
+html.g .br .step.km button:first-child small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+html.g .br .step.km button:last-child{width:40px}html.g .br .step.km input{width:36px}
+html.g .besar .br .step.km button:first-child{width:50px}html.g .besar .br .step.km button:last-child{width:34px}html.g .besar .br .step.km input{width:32px}
+/* Sisa: hasil cari cuma satu mitra. Nama di atas, isian dan tombol Bayar selebar layar di bawahnya. */
+html.g .satu-m .br.sr:not(.tutup){grid-template-columns:30px minmax(0,1fr)}
+html.g .satu-m .br .bn b{font-size:20px}
+html.g .satu-m .br > .step{grid-column:1/-1;margin-top:12px}
+html.g .satu-m .br > .step button{flex:1;width:auto;height:56px;font-size:26px}
+html.g .satu-m .br > .step input{flex:1.2;width:auto;min-width:0;height:56px;font-size:24px}
+html.g .satu-m .br > .step.kos button:first-child{height:48px;font-size:18px}
+html.g .satu-m .br .sb .pay{min-height:56px;font-size:18px}
+html.g .satu-m #m-lanjut{width:100%;min-height:52px;margin-top:12px}
+html.g .besar .satu-m .br .sb .pay{font-size:16px}
+/* Hari ini */
+html.g .tg.rt{width:100%;align-items:center;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;min-height:52px;padding:8px 0}
+html.g .tg-list > .tg.rt:first-child,html.g .mh + .tg.rt{border-top:0}
+html.g .rt-c{width:24px;height:24px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 2px var(--muted);display:grid;place-items:center;font:700 14px/1 var(--fb)}
+html.g .rt.done .rt-c{background:var(--ok);color:var(--card);box-shadow:none}
+html.g .tg.rt.done > span > b{text-decoration:none}
+html.g .rt em{font:600 14px var(--fb);color:var(--muted);flex:none}
+html.g .rt em.st-ok{color:var(--ok)}html.g .rt em.st-wt{color:var(--wt)}
+/* Absen hari ini */
+html.g .ab-r{display:grid;grid-template-columns:minmax(0,1fr) 88px 80px;gap:8px;align-items:center;min-height:60px;border-top:1px solid var(--line)}
+html.g .mh + .ab-r{border-top:0}
+html.g .ab-r button{height:46px;border:0;border-radius:14px;background:var(--isi);color:var(--ink);font:600 14px var(--fb)}
+html.g .ab-r button.m{background:var(--ok);color:var(--card)}
+html.g .ab-r button.l{background:var(--ink);color:var(--bg)}
+html.g .ab-h .pay{width:100%;margin-top:12px}
+html.g .cal button small{font-size:10px}
+html.g .besar .cal button small{font-size:9px}
+@media (max-width:374px){html.g .cal button small{font-size:8.5px}}

@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "115 (27 Des, tampilan baru Berlapis)", VERSI_NO = "115";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "116 (27 Des, Barang masuk ringkas, daftar Hari ini, bayar per mitra)", VERSI_NO = "116";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -78,6 +78,7 @@
       S.antre.forEach(function (op) { terapkan(res, op); });
       S.data = res; if (habisSimpan !== true) S.urut = null; S.pesan = ""; S.offline = false; S.tanggal = res.tanggal;
       tulis(K_HARI, res); renderLatar();
+      if (habisSimpan !== true) muatRutin();
     }).catch(function () { S.muat = false; S.offline = true; renderLatar(); });
   }
 
@@ -315,20 +316,47 @@
   // Satu ringkasan untuk semua layar: angka utama, keterangan, angka pendamping, garis kemajuan
   function ringkas(besar, ket, sisi, persen) {
     var e = document.getElementById("ringkas"); if (!e) return;
-    e.innerHTML = '<div class="rg-a"><b id="rg-b">' + besar + '</b><small>' + ket + '</small></div>' + sisi.map(function (z) { return '<div class="rg-s"><b>' + z[0] + '</b><small>' + z[1] + '</small></div>'; }).join("") +
+    e.className = "kp2" + (S.tab === "pagi" ? " rapat" : ""); e.innerHTML = '<div class="rg-a"><b id="rg-b">' + besar + '</b><small>' + ket + '</small></div>' + sisi.map(function (z) { return '<div class="rg-s"><b>' + z[0] + '</b><small>' + z[1] + '</small></div>'; }).join("") +
       (persen == null ? "" : '<i class="rg-g"><b style="' + lebarGerak("rg" + S.tab, persen) + '"></b></i>');
   }
   function rowPagi(x) {
-    var d = document.createElement("div"), pn = pecah(x.nama); d.className = "m br" + (x.kirim ? " ada" : "");
+    var d = document.createElement("div"), pn = pecah(x.nama), sama = x.kirim == null ? kirimKemarin(x) : 0;   // belum diisi: tombol kurang jadi "kemarin 20", dipencet = sama seperti kemarin
+    d.className = "m br" + (x.kirim ? " ada" : "");
     d.innerHTML = noK(x.nomor) + '<div class="bn"><b>' + esc(pn[0]) + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (statusCabang(golCabang(x)) === "ok" && (S.data.cabangAktif || []).length ? titikCabang("ok") : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + rp(x.harga) + '</span></small>' + ketemu(x.nama, S.q) + '</div>' +
-      '<div class="step"><button type="button" aria-label="Kurangi">−</button>' + kotak(x.kirim, "Kirim " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
+      '<div class="step' + (sama ? " kos km" : "") + '"><button type="button" aria-label="' + (sama ? "Sama seperti kemarin, " + sama : "Kurangi") + '">' + (sama ? "<small>kemarin</small>" + sama : "−") + '</button>' + kotak(x.kirim, "Kirim " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>';
     var b = d.querySelectorAll(".step button"), v = function () { return x.kirim || 0; };
-    b[0].onclick = function () { if (v() > 0) catat(x, "kirim", v() - 1); };
+    b[0].onclick = function () { if (sama) catat(x, "kirim", sama, x.nama + " kirim " + sama); else if (v() > 0) catat(x, "kirim", v() - 1); };
     b[1].onclick = function () { catat(x, "kirim", v() + 1); };
-    ketik(d, function (n) { catat(x, "kirim", n, x.nama + " kirim " + n); });
+    ketik(d, function (n) { catat(x, "kirim", n, x.nama + " kirim " + n); d.classList.toggle("ada", n > 0); }, function () { lanjutMasuk(d); });
+    d.querySelector(".step input").setAttribute("enterkeyhint", "next");
     pagiCabang(d, x);
     return d;
   }
+  // Jumlah masuk kemarin, untuk tombol "kemarin 20". Dibaca sekali per tanggal; kalau gagal, tombolnya biasa saja.
+  var KM = {};
+  function kirimKemarin(x) {
+    var t = S.data.tanggal;
+    if (t !== S.data.hariIni || !x.kemarin) return 0;
+    if (KM.t !== t) {
+      KM = { t: t, m: baca(P_SIMPAN + "c.kemarin." + t) };
+      if (!KM.m) {
+        KM.m = {};
+        api("hari", { tanggal: geserHari(t, -1) }).then(function (res) {
+          if (!res || !res.ok || KM.t !== t) return;
+          res.mitra.forEach(function (m) { if (m.kirim > 0) KM.m[m.row] = m.kirim; });
+          buangKemarin(); tulis(P_SIMPAN + "c.kemarin." + t, KM.m); renderLatar();
+        }).catch(function () { setTimeout(function () { if (KM.t === t) KM = {}; }, 30000); });
+      }
+    }
+    return KM.m[x.row] || 0;
+  }
+  function buangKemarin() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(P_SIMPAN + "c.kemarin.") === 0) localStorage.removeItem(k); }); } catch (e) {} }
+  // Enter di Masuk: hasil cari = kosongkan pencarian dan siap cari mitra berikutnya; daftar biasa = ke kotak mitra di bawahnya
+  function lanjutMasuk(d) {
+    if (S.q) return cariLagi();
+    var n = d.nextElementSibling, i = n && n.querySelector(".step input"); if (i) i.focus();
+  }
+  function cariLagi() { S.q = ""; S.tunda = false; render(); var q = document.getElementById("q"); if (q) q.focus(); }
   /* ---------- Isian cabang dari layar Masuk dan Sisa (pusat yang mengisi untuk cabang) ---------- */
   // Simpan lewat aksi cabangBawa / cabangSisa (sama dengan menu Cabang). Terima tetap di Lainnya › Cabang.
   var CBT = {};
@@ -348,7 +376,8 @@
     }, 600);
   }
   function pagiCabang(d, x) {
-    var L = cabIsi(x), aktif = (S.data.cabangAktif || []).filter(function (c) { return !c.terima && !L.some(function (e) { return e.cid === c.id; }); });
+    // Tombol "+ Cabang" cuma muncul waktu tombol Cabang (sebelah kotak cari) menyala, supaya daftar mitra pendek
+    var L = cabIsi(x), aktif = (S.modeCab ? S.data.cabangAktif || [] : []).filter(function (c) { return !c.terima && !L.some(function (e) { return e.cid === c.id; }); });
     if (!L.length && !aktif.length) return;
     var w = document.createElement("div"); w.className = "cb-l";
     var cb = L.reduce(function (a, e) { return a + (e.bawa || 0); }, 0);
@@ -399,7 +428,7 @@
       var set = function (n) { n = Math.max(0, Math.min(e.bawa - (e.basi || 0), n)); e.sisa = n; kirimCab(x, e, "cabangSisa", { sisa: n }, x.nama + " sisa " + namaCab(e.nama) + ": " + n); render(); };
       var bt = r.querySelectorAll("button");
       bt[0].onclick = function () { set(e.sisa == null ? 0 : e.sisa - 1); };
-      bt[1].onclick = function () { set(e.sisa == null ? 0 : e.sisa + 1); };
+      bt[1].onclick = function () { set((e.sisa || 0) + 1); };
       ketik(r, set);
     });
   }
@@ -472,7 +501,7 @@
       d.onclick = function () { S.buka = S.buka || {}; S.buka[kunci] = 1; daftar(); }; return d;
     }
     var lap = S.sesi && S.sesi.peran !== "cabang", kos = x.kirim && x.sisa == null;   // belum diisi: tombol kurang jadi "Habis"
-    var h = noK(x.nomor) + (lap ? '<button type="button" class="bn ke-lap" aria-label="Laporan dan bayar ' + esc(x.nama) + '">' : '<div class="bn">') + '<b>' + esc(pn[0]) + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (lap ? ' <i class="ke">›</i>' : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + (!x.kirim ? "tidak setor hari ini" : c.laku == null ? "masuk " + x.kirim : "laku " + c.laku + "/" + x.kirim) + '</span></small>' + ketemu(x.nama, S.q) + (lap ? '</button>' : '</div>') +
+    var h = noK(x.nomor) + (lap ? '<button type="button" class="bn ke-lap" aria-label="Laporan dan bayar ' + esc(x.nama) + '">' : '<div class="bn">') + '<b>' + esc(pn[0]) + (x.tipe === "transfer" ? ' <span class="tx" title="Transfer" aria-label="Transfer">TF</span>' : '') + (lap ? '\u00a0<i class="ke">›</i>' : '') + '</b><small>' + (pn[1] ? '<span class="ut">' + esc(pn[1]) + ' ·</span> ' : "") + '<span class="ut">' + (!x.kirim ? "tidak setor hari ini" : c.laku == null ? "masuk " + x.kirim : "laku " + c.laku + "/" + x.kirim) + '</span></small>' + ketemu(x.nama, S.q) + (lap ? '</button>' : '</div>') +
       (tanpaPusat ? '' : '<div class="step' + (kos ? " kos" : "") + '"><button type="button" aria-label="' + (kos ? "Habis, sisa 0" : "Kurangi") + '">' + (kos ? "Habis" : "−") + '</button>' + kotak(x.sisa, "Sisa " + x.nama) + '<button type="button" aria-label="Tambah">+</button></div>') + '<div class="sb">' + (st && !polos && x.tipe !== "transfer" ? '<div class="sa">' + tag + '</div>' : '') + sc.h;
     if (polos) h += x.tipe === "transfer" ? '<div class="rh"><span>' + c.laku + ' × ' + rp(x.harga) + '</span><span class="tx">Transfer <b>' + rp(c.bayar) + '</b></span></div>' : '';
     if (cabSaja) { /* hanya dibawa ke cabang hari ini */ }
@@ -517,15 +546,24 @@
     if (!tanpaPusat) {
       var b = d.querySelectorAll(".step button");
       b[0].onclick = function () { catat(x, "sisa", x.sisa == null ? 0 : Math.max(0, x.sisa - 1), x.sisa == null ? x.nama + " habis" : undefined); };
-      b[1].onclick = function () { if (x.sisa != null && x.sisa >= (x.kirim || 0)) GERAK.kartu[x.row] = "tolak"; catat(x, "sisa", x.sisa == null ? 0 : Math.min(x.kirim || 0, x.sisa + 1)); };
+      b[1].onclick = function () { if (x.sisa != null && x.sisa >= (x.kirim || 0)) GERAK.kartu[x.row] = "tolak"; catat(x, "sisa", Math.min(x.kirim || 0, (x.sisa || 0) + 1)); };
       ketik(d, function (n) { if (n > (x.kirim || 0)) GERAK.kartu[x.row] = "tolak"; catat(x, "sisa", Math.min(n, x.kirim || 0), x.nama + " sisa " + Math.min(n, x.kirim || 0)); });
+      // Selama diketik, jumlah dan tombol Bayar di bawahnya langsung ikut. Angkanya baru dicatat waktu selesai mengetik atau waktu tombolnya dipencet.
+      var ki = d.querySelector(".step input");
+      ki.oninput = function () {
+        var n = parseInt(ki.value.replace(/\D/g, ""), 10), dulu = x.sisa, sb = d.querySelector(".sb"), baru;
+        x.sisa = isNaN(n) ? dulu : Math.min(n, x.kirim || 0); baru = rowSisa(x, sendiri).querySelector(".sb"); x.sisa = dulu;
+        if (sb && baru) d.replaceChild(baru, sb);
+      };
     }
+    // Dipencet waktu masih mengetik: angka sisanya dicatat dulu, baru dibayar
+    var isiSisa = x.sisa, catatSisa = function () { var e = document.activeElement; if (e && e.tagName === "INPUT") e.blur(); if (x.sisa !== isiSisa) catat(x, "sisa", isiSisa); };
     var tetapBuka = function () { S.buka = S.buka || {}; S.buka[kunci] = 1; };   // tinggi kartu tidak berubah sesudah dipencet, supaya pencetan berikutnya tidak kena mitra lain
     ikatSisaCabang(d, x, sc.L);
     ikatKr(d, x);
     ikatKrLama(d, x);
-    var p = d.querySelector(".pay:not([disabled])"); if (p) p.onclick = function () { tetapBuka(); catat(x, "bayar", null, c.bayar < 0 ? x.nama + " bayar kurangnya " + rp(-c.bayar) : x.nama + " dibayar " + rp(c.bayar)); };
-    var t = d.querySelector(".hold:not([data-batal])"); if (t) t.onclick = function () { tetapBuka(); catat(x, "tahan", null, c.bayar < 0 ? rp(-c.bayar) + " dipotong dari setoran besok" : x.nama + " ditahan ke besok"); };
+    var p = d.querySelector(".pay:not([disabled])"); if (p) p.onclick = function () { tetapBuka(); catatSisa(); catat(x, "bayar", null, c.bayar < 0 ? x.nama + " bayar kurangnya " + rp(-c.bayar) : x.nama + " dibayar " + rp(c.bayar)); };
+    var t = d.querySelector(".hold:not([data-batal])"); if (t) t.onclick = function () { tetapBuka(); catatSisa(); catat(x, "tahan", null, c.bayar < 0 ? rp(-c.bayar) + " dipotong dari setoran besok" : x.nama + " ditahan ke besok"); };
     var u = d.querySelector("[data-batal]"); if (u) u.onclick = function () { catat(x, "batal", null, x.nama + " dibatalkan"); };
     ikatSalinChat(d);
     ikatLaporan(d, x);
@@ -632,11 +670,12 @@
       .reduce(function (a, e) { return a + e.total; }, 0);
   }
   function kotak(v, label) { return '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="–" aria-label="' + esc(label) + '" value="' + (v == null ? "" : v) + '">'; }
-  function ketik(d, set) {
+  function ketik(d, set, lanjut) {   // lanjut: dijalankan setelah Enter
     var inp = d.querySelector(".step input") || d.querySelector("input");
     inp.onfocus = function () { inp.select(); };
-    inp.onkeydown = function (e) { if (e.key === "Enter") inp.blur(); };
-    inp.onchange = function () { var n = parseInt(inp.value.replace(/\D/g, ""), 10); if (isNaN(n)) render(); else set(n); };
+    inp.onkeydown = function (e) { if (e.key !== "Enter") return; e.preventDefault(); inp.blur(); if (lanjut) lanjut(); };
+    // change terjadi di tengah pindah fokus: gambar ulangnya ditunda sebentar (focusout), supaya tombol atau kotak yang sedang dipencet tidak keburu hilang
+    inp.onchange = function () { var n = parseInt(inp.value.replace(/\D/g, ""), 10); S.pindah = true; setTimeout(function () { S.pindah = false; }, 0); setTimeout(function () { if (S.tunda && !sedangKetik()) render(); }, 320); if (isNaN(n)) { S.tunda = true; } else set(n); };
   }
 
   function viewApp(a) {
@@ -645,8 +684,8 @@
     // Kepala: judul layar, tanggal (dipencet = ganti), status kirim, ringkasan. Navigasi 5 tombol di bawah; menu lain, akun, dan Keluar di lembar "Lainnya"
     var ic = function (n) { return '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
     var JUDUL = { pagi: "Barang masuk", sisa: "Sisa & bayar", rekap: "Rekap", kas: "Kas", tugas: "Tugas", ubah: "Laporan mitra", pkg: "Packaging", produk: "Produk", psn: "Pesanan", absen: "Absen", cabang: "Cabang", lap: "Laporan", kelola: "Kelola" };
-    var h = '<header class="kp"><div class="kp1"><div class="kp-j"><h1>' + (JUDUL[S.tab] || "Lapak") + '</h1>' + (D ? '<label class="kp-t">' + tglPanjang(D.tanggal) + (D.kresek ? " · tutup buku" : "") + '<span aria-hidden="true">▾</span><input type="date" id="tgl" value="' + D.tanggal + '" aria-label="Tanggal"></label>' : '') + '</div>' +
-      '<span role="status" class="kp-s' + (n || S.offline ? " wait" : "") + '"><i></i>' + (n ? (S.offline ? n + " tertunda" : "Mengirim…") : S.offline ? "Tanpa sinyal" : S.muat ? "Memuat…" : "Terkirim") + '</span>' +
+    var h = '<header class="kp"><div class="kp1"><div class="kp-j"><h1>' + (JUDUL[S.tab] || "Lapak") + '</h1><div class="kp-l">' + (D ? '<label class="kp-t">' + tglPanjang(D.tanggal) + (D.kresek ? " · tutup buku" : "") + '<span aria-hidden="true">▾</span><input type="date" id="tgl" value="' + D.tanggal + '" aria-label="Tanggal"></label>' : '') +
+      '<span role="status" class="kp-s' + (S.offline ? " wait" : "") + '"><i></i><span>' + (n ? (S.offline ? n + " tertunda" : "Mengirim…") : S.offline ? "Tanpa sinyal" : S.muat ? "Memuat…" : "Terkirim") + '</span></span></div></div>' + tombolHariIni() +
       '<button type="button" class="kp-b" id="muat" aria-label="Muat ulang">' + ic("refresh") + '</button></div><div class="kp2" id="ringkas"></div></header><div class="isi">';
     var akun = '<div class="akun"><span><b>' + esc(S.sesi.nama) + '</b><small>Lapak Aa Jidun · v' + VERSI_NO + '</small></span><button type="button" class="btn-s" id="keluar">' + ic("logout") + 'Keluar</button></div>';
     h += bannerVersi();
@@ -659,7 +698,7 @@
       .concat(owner ? [["lap", "Laporan", "chart", "khusus owner"]] : []).concat([["kelola", "Kelola", "gear", "mitra · harga"], ["link", "Link", "link", "laporan mitra"]]);
     if (!T.data && !T.busy && !T.pesan) setTimeout(muatTugas, 0);
     var diLain = !UTAMA.some(function (u) { return u[0] === S.tab; }), belum = S.data.mitra.filter(function (x) { return x.kirim && x.sisa == null; }).length;
-    h += '<nav class="bnav" aria-label="Menu utama">' + UTAMA.map(function (u) { return '<button type="button" id="t-' + u[0] + '" class="' + (S.tab === u[0] && !S.lainnya ? "on" : "") + '"' + (S.tab === u[0] ? ' aria-current="page"' : '') + '>' + ic(u[2]) + u[1] + (u[0] === "rekap" && belum ? '<span class="nb">' + belum + '</span>' : '') + '</button>'; }).join("") +
+    h += '<nav class="bnav" aria-label="Menu utama">' + UTAMA.map(function (u) { return '<button type="button" id="t-' + u[0] + '" class="' + (S.tab === u[0] && !S.lainnya ? "on" : "") + '"' + (S.tab === u[0] ? ' aria-current="page"' : '') + '>' + ic(u[2]) + u[1] + (u[0] === "rekap" && belum ? '<span class="nb">' + belum + '</span>' : u[0] === "kas" && kasTelat() ? '<span class="nb">' + kasTelat() + '</span>' : '') + '</button>'; }).join("") +
       '<button type="button" id="t-lain" class="' + (diLain || S.lainnya ? "on" : "") + '" aria-expanded="' + !!S.lainnya + '">' + ic("grid") + 'Lainnya' + (tugasBelum() ? '<span class="nb">' + tugasBelum() + '</span>' : '') + '</button></nav>' +
       '<div class="lain' + (S.lainnya ? " buka" : "") + '"><div class="scrim" id="lain-tutup"></div><div class="sheet" role="dialog" aria-label="Menu lainnya"><div class="grab"></div><b>Menu lainnya</b><div class="mgrid">' +
       LAIN.map(function (l) { return '<button type="button" id="t-' + l[0] + '" class="mi' + ((S.tab === l[0] && !(l[0] === "kelola" && K.sub === "link")) || l[0] === "link" && S.tab === "kelola" && K.sub === "link" ? " on" : "") + '">' + ic(l[2]) + l[1] + (l[0] === "tugas" && tugasBelum() ? ' <span class="nb">' + tugasBelum() + '</span>' : '') + '<small>' + l[3] + '</small></button>'; }).join("") +
@@ -685,10 +724,17 @@
     if (S.tab === "kelola") { a.innerHTML = h + '<div id="kelola" class="list"></div>'; ikatTab(); ikatAtas(); viewKelola(document.getElementById("kelola")); return; }
     if (S.tab === "cabang") { a.innerHTML = h + '<div id="cabang" class="list"></div>'; ikatTab(); ikatAtas(); if (window.LapakCabang) LapakCabang.pusat(document.getElementById("cabang"), alat()); return; }
     if (S.tab === "sisa") h += '<div id="tf"></div>';
-    h += '<div class="prog" id="prog"></div><div class="qbox">' + ic("cari") + '<input type="search" id="q" placeholder="Cari mitra atau produk" aria-label="Cari mitra pakai nama, nomor, atau produk" value="' + esc(S.q) + '"><button type="button" id="q-hapus" aria-label="Hapus pencarian">✕</button></div>' + '<div class="who-k rk-f sar" id="saring"></div>' + '<div class="list" id="list"></div>';
+    h += '<div class="prog" id="prog"></div><div class="qbox"><div class="qb">' + ic("cari") + '<input type="search" id="q" placeholder="' + (S.tab === "pagi" ? "Cari mitra" : "Cari mitra atau produk") + '" aria-label="Cari mitra pakai nama, nomor, atau produk" value="' + esc(S.q) + '"><button type="button" id="q-hapus" aria-label="Hapus pencarian">✕</button></div>' +
+      (S.tab === "pagi" && (D.cabangAktif || []).some(function (c) { return !c.terima; }) ? '<button type="button" id="cab-mode" class="' + (S.modeCab ? "on" : "") + '" aria-pressed="' + !!S.modeCab + '" aria-label="Isi barang untuk cabang">' + ic("store") + 'Cabang</button>' : '') + '</div>' + '<div class="who-k rk-f sar" id="saring"></div>' + '<div class="list" id="list"></div>';
     a.innerHTML = h;
     ikatAtas(); ikatTab();
     var q = document.getElementById("q"); q.oninput = function () { S.q = q.value; daftar(); };
+    q.setAttribute("enterkeyhint", "go");
+    q.onkeydown = function (e) {   // Enter di kotak cari: langsung ke kotak angka mitra yang ketemu
+      if (e.key !== "Enter" || !S.q.trim()) return; e.preventDefault();
+      var L = [].slice.call(document.querySelectorAll("#list .br .step input")), i = L.filter(function (z) { return !z.value; })[0] || L[0]; if (i) i.focus();
+    };
+    var mc = document.getElementById("cab-mode"); if (mc) mc.onclick = function () { S.modeCab = !S.modeCab; render(); };
     document.getElementById("q-hapus").onclick = function () { S.q = q.value = ""; daftar(); q.focus(); };
     daftar();
     if (S.tab === "sisa") viewTransfer(document.getElementById("tf"));
@@ -761,7 +807,7 @@
     muatCepat(T, "tugas", "tugas", {}, "Tidak ada sinyal untuk memuat tugas.", function (res) {
       // Pop-up sekali sehari waktu aplikasi pertama dibuka, kalau ada tugas yang belum beres
       var pertama = !T.sudahCek; T.sudahCek = true;
-      if (pertama && baca(P_SIMPAN + "tugasPop") !== res.hariIni && res.tugas.some(function (t) { return !t.beres; })) { tulis(P_SIMPAN + "tugasPop", res.hariIni); setTimeout(popTugas, 300); }
+      if (pertama && baca(P_SIMPAN + "tugasPop") !== res.hariIni && (res.tugas.some(function (t) { return !t.beres; }) || rutin().some(function (r) { return r.telat; }))) { tulis(P_SIMPAN + "tugasPop", res.hariIni); setTimeout(popTugas, 300); }
     });
   }
   function centangTugas(t, ya) {
@@ -784,15 +830,63 @@
     box.querySelectorAll("[data-tc]").forEach(function (c) { c.onchange = function () { var t = T.data.tugas.filter(function (x) { return x.id === c.dataset.tc; })[0]; if (t) centangTugas(t, c.checked); }; });
   }
   function isiPop(d) {
-    var L = T.data.tugas.filter(function (t) { return !t.beres || t.beresOleh === S.sesi.nama; });
-    d.querySelector(".tg-list").innerHTML = L.map(function (t) { return barisTugas(t, true); }).join("") || '<p class="hint">Semua tugas sudah beres 👍</p>';
-    ikatCentang(d);
+    var L = T.data ? T.data.tugas.filter(function (t) { return !t.beres || t.beresOleh === S.sesi.nama; }) : [];
+    d.querySelector(".tg-list").innerHTML = rutin().map(barisRutin).join("") + L.map(function (t) { return barisTugas(t, true); }).join("") || '<p class="hint">Semua tugas sudah beres 👍</p>';
+    ikatCentang(d); ikatRutin(d);
+  }
+  /* ---------- Hari ini: kerjaan rutin, tercentang sendiri dari isian aplikasi. Barisnya dipencet = ke tempat ngisinya. ---------- */
+  // jam = mulai jam berapa ditandai kalau masih kosong (sebelum itu wajar kosong)
+  function rutin() {
+    var D = S.data; if (!D || D.tanggal !== D.hariIni || !S.sesi) return [];
+    var M = D.mitra, setor = M.filter(function (x) { return x.kirim; }), belumSisa = setor.filter(function (x) { return x.sisa == null; }), nanti = M.filter(function (x) { return !x.kirim && !cabBawa(x) && x.kemarin; });
+    var tk = T.data && T.data.hariIni === D.hariIni ? T.data : null, kt = KS.data && KS.tgl === D.tanggal ? kasTampil().kas : null, kas = function (f) { return kt ? kt[f] != null : !!(tk && tk.kas[f]); };
+    var orang = A.data ? A.data.karyawan.filter(function (k) { return k.status !== "Nonaktif"; }) : [], hadir = orang.filter(function (k) { return (A.data.absen[k.nama] || {})[D.hariIni]; }).length, jam = new Date().getHours();
+    var R = [
+      { id: "absen", nama: "Absen tim", ok: orang.length > 0 && hadir === orang.length, ket: A.data ? hadir + " dari " + orang.length + " orang" : "", jam: 0, tab: "absen" },
+      { id: "m", nama: "Modal pagi", ok: kas("m"), jam: 0, tab: "kas", ke: "ks-m" },
+      { id: "masuk", nama: "Barang masuk", ok: setor.length > 0 && (!nanti.length || jam >= 12), ket: setor.length + " mitra" + (nanti.length ? ", " + nanti.length + " belum datang" : ""), jam: 0, tab: "pagi", f: nanti.length ? "belum" : "" },
+      { id: "c1", nama: "Batch 1", ok: kas("c1"), jam: 12, tab: "kas", ke: "ks-c1" },
+      { id: "sisa", nama: "Isi sisa semua mitra", ok: setor.length > 0 && !belumSisa.length, ket: belumSisa.length ? "Belum: " + belumSisa.slice(0, 3).map(function (x) { return x.nama; }).join(", ") + (belumSisa.length > 3 ? " +" + (belumSisa.length - 3) : "") : "", jam: 12, tab: "sisa", f: belumSisa.length ? "isi" : "" },
+      { id: "c2", nama: "Batch 2", ok: kas("c2"), jam: 15, tab: "kas", ke: "ks-c2" },
+      { id: "q", nama: "Total QRIS", ok: kas("q"), jam: 15, tab: "kas", ke: "ks-q" },
+      { id: "tas", nama: "Hitung isi tas, lalu Cek kas", ok: kas("tas"), jam: 15, tab: "kas", ke: "ks-tas" }];
+    if (tk) R.push({ id: "psn", nama: "Pesanan besok dikonfirmasi mitra", ok: !tk.psnBaru, ket: tk.psnBaru ? tk.psnBaru + " pesanan masih Baru" : "", jam: 0, tab: "psn" });
+    R.forEach(function (r) { r.telat = !r.ok && jam >= r.jam && (r.tab === "kas" ? !!(kt || tk && r.id !== "q") : r.tab !== "absen" || !!A.data); });   // belum termuat = belum tahu, jangan ditandai
+    return R;
+  }
+  function kasTelat() { return rutin().filter(function (r) { return r.tab === "kas" && r.telat; }).length; }
+  function barisRutin(r) {
+    return '<button type="button" class="tg rt' + (r.ok ? " done" : "") + '" data-rt="' + r.id + '"><i class="rt-c" aria-hidden="true">' + (r.ok ? "✓" : "") + '</i><span><b>' + esc(r.nama) + '</b>' + (r.ket ? '<small class="hint">' + esc(r.ket) + '</small>' : '') + '</span><em class="' + (r.ok ? "st-ok" : r.telat ? "st-wt" : "") + '">' + (r.ok ? "Beres" : r.telat ? "Belum" : "Nanti") + '</em><i class="ke" aria-hidden="true">›</i></button>';
+  }
+  function ikatRutin(box) {
+    box.querySelectorAll("[data-rt]").forEach(function (b) { b.onclick = function () {
+      var r = rutin().filter(function (z) { return z.id === b.dataset.rt; })[0], p = document.getElementById("tugasPop"); if (p) p.remove(); if (!r) return;
+      S.tab = r.tab; S.lainnya = false; S.urut = null; S.saring = null; S.buka = null; S.q = ""; animasi(); keAtas(); render();
+      var f = r.f && document.querySelector('[data-sf="' + r.f + '"]'); if (f) f.click();
+      if (r.ke) keIsian(r.ke, 12);
+    }; });
+  }
+  function keIsian(id, n) {   // Kas mungkin masih dimuat: dicoba sebentar-sebentar, paling lama 3 detik
+    var e = document.getElementById(id); if (S.tab !== "kas" || !n) return;
+    if (!e) return void setTimeout(function () { keIsian(id, n - 1); }, 250);
+    var k = e.closest(".kas-k"); if (k && k.scrollIntoView) k.scrollIntoView({ block: "center" }); if (!e.value) e.focus();
+  }
+  // Isian Kas dan absen dibaca diam-diam supaya daftar Hari ini benar di semua layar. Gagal = pakai yang terakhir.
+  function muatRutin() {
+    var t = S.data && S.data.tanggal; if (!t || t !== S.data.hariIni || !S.sesi || S.sesi.peran === "cabang") return;
+    if (!KS.busy) api("kas", { tanggal: t }).then(function (res) { if (res && res.ok && !KS.busy && S.data && S.data.tanggal === t) { KS.data = res; KS.tgl = t; KS.pesan = ""; tulis(P_SIMPAN + "c.kas." + t, res); renderLatar(); } }).catch(function () {});
+    if (!A.busy) api("kelolaAbsen").then(function (res) { if (res && res.ok && !A.busy) { A.data = res; A.pesan = ""; renderLatar(); } }).catch(function () {});
+  }
+  function tombolHariIni() {
+    var R = rutin(); if (!R.length) return "";
+    var L = T.data ? T.data.tugas : [], ok = R.filter(function (r) { return r.ok; }).length + L.filter(function (t) { return t.beres; }).length;
+    return '<button type="button" id="hari-ini" class="kp-h' + (R.some(function (r) { return r.telat; }) ? " ada" : "") + '" aria-label="Kerjaan hari ini, ' + ok + ' dari ' + (R.length + L.length) + ' beres"><span>Hari ini </span><b>' + ok + '/' + (R.length + L.length) + '</b></button>';
   }
   function popTugas() {
-    if (!T.data || document.getElementById("tugasPop")) return;
+    if (document.getElementById("tugasPop")) return;
     var d = document.createElement("div"); d.id = "tugasPop"; d.className = "lain buka";
-    d.innerHTML = '<div class="scrim" data-tt></div><div class="sheet" role="dialog" aria-label="Tugas hari ini"><div class="grab"></div><b>Tugas hari ini</b><div class="tg-list"></div>' +
-      '<div class="acts"><button type="button" class="pay" id="tp-semua">Lihat semua tugas</button><button type="button" class="hold" data-tt>Tutup</button></div></div>';
+    d.innerHTML = '<div class="scrim" data-tt></div><div class="sheet" role="dialog" aria-label="Hari ini"><div class="grab"></div><b>Hari ini</b><div class="tg-list"></div>' +
+      '<div class="acts"><button type="button" class="pay" data-tt>Tutup</button><button type="button" class="hold" id="tp-semua">Tambah tugas</button></div></div>';
     document.body.appendChild(d); isiPop(d);
     d.querySelectorAll("[data-tt]").forEach(function (b) { b.onclick = function () { d.remove(); }; });
     d.querySelector("#tp-semua").onclick = function () { d.remove(); S.tab = "tugas"; S.lainnya = false; keAtas(); render(); };
@@ -802,17 +896,10 @@
     if (T.pesan) { box.innerHTML = '<div class="banner">' + esc(T.pesan) + ' <button type="button" class="btn-s" id="tg-ulang">Coba lagi</button></div>'; box.querySelector("#tg-ulang").onclick = muatTugas; return; }
     if (!T.data) { box.innerHTML = kerangka(2); return; }
     var D = T.data, L = D.tugas.slice().sort(function (a, b) { return (a.beres - b.beres) || (a.jatuh < b.jatuh ? -1 : 1); }), beres = L.filter(function (t) { return t.beres; }).length;
-    // Rutin harian dari isian aplikasi hari ini
-    var M = S.data && S.data.tanggal === D.hariIni ? S.data.mitra : [], setor = M.filter(function (x) { return x.kirim; }), belumSisa = setor.filter(function (x) { return x.sisa == null; });
-    var R = [["Modal pagi", D.kas.m, "Kas → 1"], ["Catat barang masuk", setor.length > 0, setor.length + " mitra sudah setor"], ["Batch 1", D.kas.c1, "Kas → 2"],
-      ["Isi sisa semua mitra", setor.length > 0 && !belumSisa.length, belumSisa.length ? "Belum: " + belumSisa.slice(0, 4).map(function (x) { return x.nama; }).join(", ") + (belumSisa.length > 4 ? " +" + (belumSisa.length - 4) : "") : "Sisa"],
-      ["Batch 2 + total QRIS", D.kas.c2, "Kas → 3"], ["Hitung isi tas + Cek kas", D.kas.tas, "Kas → 4"],
-      ["Pesanan besok dikonfirmasi mitra", !D.psnBaru, D.psnBaru ? D.psnBaru + " pesanan masih Baru" : "Pesanan"]];
-    var rb = R.filter(function (r) { return r[1]; }).length, tot = L.length + R.length, ok = beres + rb;
+    var R = rutin(), rb = R.filter(function (r) { return r.ok; }).length, tot = L.length + R.length, ok = beres + rb;
     var h = '<div class="m"><div class="mh"><b class="big">Tugas hari ini</b><b>' + ok + '/' + tot + '</b></div><span class="tf-bar"><i style="width:' + (tot ? ok / tot * 100 : 0) + '%"></i></span></div>';
     h += '<div class="m"><div class="mh"><b>Tugas & catatan</b><small class="hint">centang kalau beres</small></div>' + (L.length ? L.map(function (t) { return barisTugas(t); }).join("") : '<p class="hint">Belum ada tugas. Tambah di bawah.</p>') + '</div>';
-    h += '<div class="m"><div class="mh"><b>Rutin harian</b><small class="hint">tercentang sendiri dari isian aplikasi</small></div>' +
-      R.map(function (r) { return '<div class="tg auto' + (r[1] ? " done" : "") + '"><input type="checkbox" disabled' + (r[1] ? " checked" : "") + ' aria-label="' + esc(r[0]) + '"><span><b>' + esc(r[0]) + '</b><small class="hint">' + esc(r[2]) + '</small></span></div>'; }).join("") + '</div>';
+    h += '<div class="m"><div class="mh"><b>Rutin harian</b><small class="hint">tercentang sendiri</small></div>' + (R.map(barisRutin).join("") || '<p class="hint">Buka tanggal hari ini untuk melihatnya.</p>') + '</div>';
     var F = T.f, besok = geserHari(D.hariIni, 1);
     h += '<div class="m"><b>Tambah tugas / catatan untuk besok</b>' +
       '<input type="text" id="tg-teks" placeholder="mis. Belanja kresek ukuran 24, 2 pak" maxlength="120" aria-label="Tugas">' +
@@ -823,7 +910,7 @@
       '<div class="who-k"><span class="hint" style="align-self:center">Diulang</span>' + [["Sekali", "Sekali"], ["Harian", "Setiap hari"], ["Mingguan", "Setiap minggu"]].map(function (x) { return '<button type="button" data-tl="' + x[0] + '" class="' + (F.ulang === x[0] ? "on" : "") + '">' + x[1] + '</button>'; }).join("") + '</div>' +
       '<button type="button" class="pay" id="tg-simpan"' + (T.simpan ? " disabled" : "") + '>Simpan tugas</button></div>';
     box.innerHTML = h;
-    ikatCentang(box);
+    ikatCentang(box); ikatRutin(box);
     box.querySelectorAll("[data-tu]").forEach(function (b) { b.onclick = function () { F.untuk = b.dataset.tu; render(); }; });
     box.querySelectorAll("[data-tk]").forEach(function (b) { b.onclick = function () { F.kapan = b.dataset.tk; render(); }; });
     box.querySelectorAll("[data-tl]").forEach(function (b) { b.onclick = function () { F.ulang = b.dataset.tl; render(); }; });
@@ -1382,7 +1469,7 @@
   // Urutan kerja kasir: modal pagi → batch 1 (laci ke tas) → batch 2 + QRIS → hitung isi tas. Cocok/tidaknya cuma di Laporan owner.
   function kartuKas(no, id, judul, ket, isian, sudah, tombol) {
     return '<div class="m kas-k' + (sudah ? " done" : "") + '"><div class="kas-h"><span class="kas-n">' + (sudah ? "✓" : no) + '</span><span><b>' + judul + '</b><small>' + ket + '</small></span></div>' + isian +
-      '<button type="button" class="pay" id="' + id + '"' + (KS.busy ? " disabled" : "") + '>' + tombol + '</button></div>';
+      '<button type="button" class="' + (sudah ? "hold" : "pay") + '" id="' + id + '" data-kt="' + tombol + '"' + (KS.busy ? " disabled" : "") + '>' + (sudah ? "Tersimpan" : tombol) + '</button></div>';
   }
   // Cek kas (semua petugas): penjualan & isi tas cocok atau tidak, uang mitra yang dibayar besok, jatah packaging
   function cekKas() {
@@ -1440,7 +1527,7 @@
       (KT.antre ? '<div class="banner">' + KT.antre + ' catatan kas belum terkirim karena belum ada sinyal. Nanti terkirim sendiri.</div>' : '') +
       kartuKas(1, "ks-bm", "Modal pagi", "Uang kembalian dari tas yang dimasukkan ke laci waktu buka", isi("ks-m", k.m, "Modal di laci"), k.m != null, "Simpan modal") +
       kartuKas(2, "ks-b1", "Batch 1 · sebelum mitra datang", "Hitung semua uang di laci, pindahkan semua ke tas", isi("ks-c1", k.c1, "Dipindah ke tas"), k.c1 != null, "Simpan batch 1") +
-      kartuKas(3, "ks-b2", "Batch 2 · tutup", "Pindahkan semua uang laci ke tas, lalu lihat total QRIS", isi("ks-c2", k.c2, "Dipindah ke tas") + isi("ks-q", k.q, "QRIS", "total seharian di aplikasi QRIS"), k.c2 != null, "Simpan batch 2") +
+      kartuKas(3, "ks-b2", "Batch 2 · tutup", "Pindahkan semua uang laci ke tas, lalu lihat total QRIS", isi("ks-c2", k.c2, "Dipindah ke tas") + isi("ks-q", k.q, "QRIS", "total seharian di aplikasi QRIS"), k.c2 != null && k.q != null, "Simpan batch 2") +
       kartuKas(4, "ks-bt", "Hitung isi tas", "Semua uang di tas (termasuk uang packaging). Sekali sehari setelah tutup", isi("ks-tas", k.tas, "Isi tas"), k.tas != null, "Simpan hitungan tas") + kartuPkgKas();
     var nama = { "Laci kasir": "laci", "Uang kas": "tas", "Packaging": "tas · beli packaging", "Dompet packaging": "dompet packaging" };
     h += '<div class="m"><div class="mh"><b>Pengeluaran ' + (S.data.tanggal === S.data.hariIni ? "hari ini" : esc(KS.data.sheet)) + '</b></div>' +
@@ -1454,7 +1541,10 @@
     box.innerHTML = h;
     var bc = box.querySelector("#ks-cek"); if (bc) bc.onclick = cekKas;
     var angka = function (id) { var v = box.querySelector("#" + id).value.replace(/\D/g, ""); return v === "" ? null : +v; };
-    box.querySelectorAll("input.uang").forEach(function (i) { i.onfocus = function () { i.select(); }; i.oninput = function () { var v = i.value.replace(/\D/g, ""); i.value = v ? (+v).toLocaleString("id-ID") : ""; }; });
+    box.querySelectorAll("input.uang").forEach(function (i) { i.onfocus = function () { i.select(); }; i.oninput = function () {
+      var v = i.value.replace(/\D/g, ""); i.value = v ? (+v).toLocaleString("id-ID") : "";
+      var k = i.closest(".kas-k"), b = k && k.querySelector("[data-kt]"); if (b) { b.className = "pay"; b.textContent = b.dataset.kt; }
+    }; });
     var simpan = function (btn, f, pesan) { box.querySelector("#" + btn).onclick = function () { var isi = {}, ada = false; f.forEach(function (x) { isi[x[0]] = angka(x[1]); if (isi[x[0]] != null) ada = true; }); if (!ada) { toast("Isi angkanya dulu."); return; } KS.cek = null; kirimKas("kasSet", isi, pesan); }; };
     simpan("ks-bm", [["m", "ks-m"]], "Modal pagi tersimpan");
     simpan("ks-b1", [["c1", "ks-c1"]], "Batch 1 tersimpan");
@@ -2356,7 +2446,12 @@
     if (!A.nama || !aktif.some(function (k) { return k.nama === A.nama; })) A.nama = aktif.length ? aktif[0].nama : null;
     A.bln = A.bln || hi.slice(0, 7);
     var kar = A.data.karyawan.filter(function (k) { return k.nama === A.nama; })[0];
-    var h = '<div class="m"><div class="who-k">' + aktif.map(function (k) { return '<button type="button" data-an="' + esc(k.nama) + '" class="' + (k.nama === A.nama ? "on" : "") + '">' + esc(k.nama) + '</button>'; }).join("") + '</div>';
+    // Hari ini: semua orang di satu layar, sekali pencet per orang (dipencet lagi = dikosongkan)
+    var hr = function (n) { return ((A.data.absen[n] || {})[hi] || [""])[0]; }, kosong = aktif.filter(function (k) { return !hr(k.nama); });
+    var h = '<div class="m ab-h"><div class="mh"><b>Hari ini</b><small class="hint">' + (aktif.length - kosong.length) + ' dari ' + aktif.length + ' orang</small></div>' +
+      aktif.map(function (k, i) { var st = hr(k.nama), b = function (v, t) { return '<button type="button" data-ah="' + i + '" data-v="' + v + '" aria-pressed="' + (st === v) + '" aria-label="' + esc(k.nama) + ' ' + t.toLowerCase() + '" class="' + (st === v ? v : "") + '">' + t + '</button>'; }; return '<div class="ab-r"><b>' + esc(k.nama) + '</b>' + b("m", "Masuk") + b("l", "Libur") + '</div>'; }).join("") +
+      (kosong.length > 1 ? '<button type="button" class="pay" id="a-semua">' + (kosong.length === aktif.length ? "Semua masuk" : "Sisanya masuk semua") + '</button>' : '') + '</div>';
+    h += '<div class="m"><b class="lbl-k">Kalender dan gaji</b><div class="who-k">' + aktif.map(function (k) { return '<button type="button" data-an="' + esc(k.nama) + '" class="' + (k.nama === A.nama ? "on" : "") + '">' + esc(k.nama) + '</button>'; }).join("") + '</div>';
     if (kar) {
       var p = A.bln.split("-").map(Number), awal = new Date(p[0], p[1] - 1, 1), n = new Date(p[0], p[1], 0).getDate(), ab = A.data.absen[kar.nama] || {};
       h += '<div class="nav-k"><button type="button" class="btn-s" id="a-prev" aria-label="Bulan sebelumnya">‹</button><b>' + BLN[p[1] - 1] + " " + p[0] + '</b><button type="button" class="btn-s" id="a-next" aria-label="Bulan berikutnya"' + (A.bln >= hi.slice(0, 7) ? " disabled" : "") + '>›</button></div>' +
@@ -2386,17 +2481,19 @@
     box.querySelectorAll("[data-an]").forEach(function (b) { b.onclick = function () { A.nama = b.dataset.an; render(); }; });
     var geser = function (d) { var q = A.bln.split("-").map(Number), x = new Date(q[0], q[1] - 1 + d, 1); A.bln = x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2); render(); };
     if (box.querySelector("#a-prev")) { box.querySelector("#a-prev").onclick = function () { geser(-1); }; box.querySelector("#a-next").onclick = function () { geser(1); }; }
+    var setAbsen = function (k, t, st) {
+      var nama = k.nama, ab = A.data.absen[nama] || (A.data.absen[nama] = {}), lama = ab[t];
+      if (st) ab[t] = [st, st === "m" ? (lama && lama[1]) || k.gaji : 0]; else delete ab[t];
+      api("kelolaAbsenSet", { nama: nama, tanggal: t, status: st }).then(function (res) {
+        if (sesiHabis(res)) return;
+        if (!res.ok) { if (lama) ab[t] = lama; else delete ab[t]; toast(res.pesan || "Gagal menyimpan."); render(); }
+      }).catch(function () { if (lama) ab[t] = lama; else delete ab[t]; toast("Tidak ada sinyal, absen belum tersimpan."); render(); });
+    };
     box.querySelectorAll("[data-at]").forEach(function (b) {
-      b.onclick = function () {
-        var nama = kar.nama, t = b.dataset.at, ab = A.data.absen[nama] || (A.data.absen[nama] = {}), lama = ab[t], st = !lama ? "m" : lama[0] === "m" ? "l" : "";
-        if (st) ab[t] = [st, st === "m" ? (lama && lama[1]) || kar.gaji : 0]; else delete ab[t];
-        render();
-        api("kelolaAbsenSet", { nama: nama, tanggal: t, status: st }).then(function (res) {
-          if (sesiHabis(res)) return;
-          if (!res.ok) { if (lama) ab[t] = lama; else delete ab[t]; toast(res.pesan || "Gagal menyimpan."); render(); }
-        }).catch(function () { if (lama) ab[t] = lama; else delete ab[t]; toast("Tidak ada sinyal, absen belum tersimpan."); render(); });
-      };
+      b.onclick = function () { var t = b.dataset.at, lama = (A.data.absen[kar.nama] || {})[t]; setAbsen(kar, t, !lama ? "m" : lama[0] === "m" ? "l" : ""); render(); };
     });
+    box.querySelectorAll("[data-ah]").forEach(function (b) { b.onclick = function () { var k = aktif[+b.dataset.ah]; setAbsen(k, hi, hr(k.nama) === b.dataset.v ? "" : b.dataset.v); render(); }; });
+    var sm = box.querySelector("#a-semua"); if (sm) sm.onclick = function () { kosong.forEach(function (k) { setAbsen(k, hi, "m"); }); render(); };
     var am = box.querySelector("#a-ambil");
     if (am) am.onclick = function () {
       var j = parseInt(box.querySelector("#a-jml").value.replace(/\D/g, ""), 10), nama = kar.nama;
@@ -2739,9 +2836,10 @@
       if (S.antre.length) { toast("Masih ada " + S.antre.length + " data belum terkirim. Tunggu sinyal dulu sebelum keluar."); return; }
       S.sesi = null; S.data = null; LP.data = null; tulis(K_SESI, null); tulis(K_HARI, null); tulis("lapak-laporan", null);
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(P_SIMPAN + "c.") === 0) localStorage.removeItem(k); }); } catch (e) {}
-      KS.data = PS.data = PR.data = K.data = T.data = null; if (window.LapakCabang) LapakCabang.reset(); render();
+      KS.data = PS.data = PR.data = K.data = T.data = A.data = null; KM = {}; if (window.LapakCabang) LapakCabang.reset(); render();
     };
     document.getElementById("muat").onclick = function () { if (S.antre.length) kirim(); else muatHari(); };
+    var hr = document.getElementById("hari-ini"); if (hr) hr.onclick = popTugas;
     var t = document.getElementById("tgl");
     if (t) t.onchange = function () {
       if (S.antre.length) { toast("Tunggu data terkirim dulu sebelum ganti tanggal."); t.value = S.data.tanggal; return; }
@@ -2768,7 +2866,7 @@
   }
   function daftar() {
     var l = document.getElementById("list"), q = S.q.trim().toLowerCase(), D = S.data;
-    l.innerHTML = ""; l.classList.add("satu");
+    l.innerHTML = ""; l.classList.add("satu"); l.classList.remove("satu-m");
     var cari = function (x) { return q ? cocokMitra(x.nama, x.nomor, q) : !S.saring || S.saring.rows[x.row]; };   // mencari selalu ke semua mitra
     if (S.tab === "pagi") {
       var setor = D.mitra.filter(function (x) { return x.kirim; }).length, pcs = D.mitra.reduce(function (a, x) { return a + (x.kirim || 0); }, 0), pcsCab = D.mitra.reduce(function (a, x) { return a + cabBawa(x); }, 0);
@@ -2810,6 +2908,14 @@
         if (akhir && anggota.length > 1) l.appendChild(rowGrup(anggota));
       });
       GERAK.kartu = {};
+      // Yang ketemu cuma satu mitra: kartunya dibesarkan, dan setelah beres tinggal pencet "Mitra berikutnya"
+      var satu = !!q && urut.length > 0 && urut.every(function (x) { return orangDari(x.nama) === orangDari(urut[0].nama); });
+      l.classList.toggle("satu-m", satu);
+      ["saring", "tf"].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = satu ? "none" : ""; });
+      if (satu) {
+        var nx = document.createElement("button"), siap = !urut.some(belumIsi) && !urut.some(belumBayar);
+        nx.type = "button"; nx.className = siap ? "pay" : "hold"; nx.id = "m-lanjut"; nx.textContent = siap ? "Mitra berikutnya" : "Cari mitra lain"; nx.onclick = cariLagi; l.appendChild(nx);
+      }
     }
     if (!l.children.length) l.innerHTML = '<p class="hint">' + (q ? "Tidak ada mitra dengan nama itu." : S.saring ? "Tidak ada, sudah beres semua ✓" : "Belum ada mitra yang setor hari ini.") + '</p>';
   }
@@ -2846,7 +2952,7 @@
       bukaTanggal: function (t) { if (S.antre.length) { toast("Tunggu data terkirim dulu sebelum ganti tanggal."); return false; } S.tanggal = t; S.data = null; render(); muatHari(); return true; },
       keluar: function () { S.sesi = null; S.data = null; tulis(K_SESI, null); tulis(K_HARI, null); if (window.LapakCabang) LapakCabang.reset(); render(); } };
   }
-  function renderLatar() { if (sedangKetik()) { S.tunda = true; return; } render(); }
+  function renderLatar() { if (sedangKetik() || S.pindah) { S.tunda = true; return; } render(); }
   document.addEventListener("focusout", function () {
     // jeda sebentar: kalau jarinya pindah ke kotak lain, tetap ditunda; kalau memencet tombol, tombolnya sempat terpencet dulu
     setTimeout(function () { if (S.tunda && !sedangKetik()) render(); }, 300);
@@ -2889,6 +2995,7 @@
     if (!S.sesi) viewPin(a); else if (S.sesi.peran === "cabang") { if (window.LapakCabang) LapakCabang.saya(a, alat()); else a.innerHTML = '<p class="hint">Menu cabang gagal dimuat. Tutup lalu buka lagi aplikasinya.</p>'; } else viewApp(a);
     if (S.versiBaru && !document.getElementById("versi-baru")) a.insertAdjacentHTML("afterbegin", bannerVersi());
     ikatVersi();
+    var pp = document.getElementById("tugasPop"); if (pp) isiPop(pp);
     aturMenuBawah();
     tulisanBesar();
   }
