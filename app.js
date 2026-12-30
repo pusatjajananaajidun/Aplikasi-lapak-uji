@@ -4,7 +4,11 @@
 (function () {
   "use strict";
   var P_SIMPAN = window.SIMPAN_AWAL || "lapak.";   // awalan data tersimpan di HP (lihat config.js)
-  var K_SESI = P_SIMPAN + "sesi", K_HARI = P_SIMPAN + "hari", K_ANTRE = P_SIMPAN + "antre";
+  var K_SESI = P_SIMPAN + "sesi", K_HARI = P_SIMPAN + "hari", K_ANTRE = P_SIMPAN + "antre", K_ANTRE_KAS = P_SIMPAN + "kasAntre";
+  // Alamat http:// punya simpanan HP sendiri, sedangkan Google selalu balik ke https://, jadi dari http:// orang disuruh masuk terus.
+  // Pindah ke https://, kecuali masih ada catatan yang belum terkirim di sini: itu dikirim dulu (masuk pakai PIN).
+  var LEWAT_HTTP = location.protocol === "http:" && !/^(localhost|127\.)/.test(location.hostname);
+  if (LEWAT_HTTP && !(baca(K_ANTRE) || []).length && !(baca(K_ANTRE_KAS) || []).length) { location.replace("https:" + location.href.slice(5)); return; }
   var S = { sesi: baca(K_SESI), data: baca(K_HARI), antre: baca(K_ANTRE) || [], kirimId: [], tab: "pagi", q: "",
             pin: "", err: "", offline: !navigator.onLine, sibuk: false, muat: false, pesan: "", tanggal: null };
 
@@ -12,7 +16,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "122 (29 Des, masuk tanpa PIN)", VERSI_NO = "122";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "123 (29 Des, masuk tanpa PIN)", VERSI_NO = "123";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -159,7 +163,7 @@
   // false = layar masuk cuma tombol Google. Jalan cadangan "Pakai PIN" muncul sesudah masuk Google dicoba dan belum berhasil. true = PIN tampil lagi seperti dulu.
   var LAYAR_PIN = false;
   function viewPin(a) {
-    var g = baca(K_GOOGLE), pakaiPin = LAYAR_PIN || S.pakaiPin, cadangan = !pakaiPin && (S.gLama || S.gGagal || g && Date.now() - g.t < 15 * 60000);   // g = Google baru saja dibuka tapi belum jadi
+    var g = baca(K_GOOGLE), pakaiPin = LAYAR_PIN || S.pakaiPin, cadangan = !pakaiPin && (LEWAT_HTTP || S.gLama || S.gGagal || g && Date.now() - g.t < 15 * 60000);   // g = Google baru saja dibuka tapi belum jadi
     // PIN petugas 4 angka, owner 6: tampil 4 bulatan, bertambah sendiri kalau diketik lebih dari 4
     var dots = ""; for (var i = 0; i < Math.max(4, S.pin.length); i++) dots += '<span class="' + (i < S.pin.length ? "on" : "") + '"></span>';
     var keys = "";
@@ -1444,9 +1448,10 @@
   function muatKas() { KS.tgl = S.data.tanggal; kirimAntreKas(); muatCepat(KS, "kas." + S.data.tanggal, "kas", { tanggal: S.data.tanggal }, KAS_GAGAL); }
   // Kas tanpa sinyal: catatan disimpan dulu di HP (antrean kas), langsung tampil, lalu dikirim sendiri begitu ada sinyal.
   // Pengeluaran membawa kode unik (kid), jadi kalau terkirim dua kali tetap tercatat sekali.
-  var K_ANTRE = P_SIMPAN + "kasAntre";
-  KS.antre = baca(K_ANTRE) || [];
-  function simpanAntreKas() { tulis(K_ANTRE, KS.antre.length ? KS.antre : null); }
+  KS.antre = baca(K_ANTRE_KAS) || [];
+  // Sebelum v123 antrean setoran ikut tersimpan di sini; yang masih tertinggal dikembalikan ke tempatnya
+  S.antre = S.antre.concat(KS.antre.filter(function (o) { return !o.aksi; })); KS.antre = KS.antre.filter(function (o) { return o.aksi; });
+  function simpanAntreKas() { tulis(K_ANTRE_KAS, KS.antre.length ? KS.antre : null); }
   function kirimAntreKas() {
     if (KS.kirimJalan || !KS.antre.length) return;
     var op = KS.antre[0]; KS.kirimJalan = true;
