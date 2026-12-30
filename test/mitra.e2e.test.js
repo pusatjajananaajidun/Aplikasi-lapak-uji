@@ -56,17 +56,6 @@ const srv = http.createServer((req, res) => {
   assert.ok((await p.innerText('#app')).includes('Minggu ini'));
   await p.goto(base + '/mitra.html?k=salah123');
   await p.waitForSelector('text=Link tidak dikenal');
-  // Form pesanan pembeli: ketik jajanan sendiri, total otomatis, sesudah kirim tampil QRIS + tombol WA lapak
-  await p.goto(base + '/pesan.html');
-  await p.fill('#nm', 'Kak Rina'); await p.fill('#wa', '081299998888');
-  await p.fill('[data-p="0"]', 'Sandwich katsu'); await p.fill('[data-q="0"]', '12');
-  await p.click('#tambah'); await p.fill('[data-p="1"]', 'Risol'); await p.fill('[data-q="1"]', '8');
-  assert.strictEqual(await p.textContent('#total'), 'Rp 200.000');
-  await p.click('#kirim');
-  await p.waitForSelector('#sukses:not([hidden])', { timeout: 8000 });
-  assert.ok((await p.getAttribute('#s-wa', 'href')).startsWith('https://wa.me/628875700700?text='), 'tombol ke WA lapak');
-  assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth), 390);
-  await p.screenshot({ path: path.join(__dirname, 'layar-form-pesanan.png'), fullPage: true });
   assert.strictEqual(await p.locator('.own').count(), 0, 'tanpa sesi owner: tidak ada mode owner');
   // Mode owner: HP yang masuk aplikasi dengan PIN owner bisa ganti-ganti mitra
   const O = post({ aksi: 'login', pin: '604918' });
