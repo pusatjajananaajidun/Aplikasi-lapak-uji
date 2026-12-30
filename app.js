@@ -16,7 +16,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "123 (29 Des, masuk tanpa PIN)", VERSI_NO = "123";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "124 (29 Des, masuk tanpa PIN)", VERSI_NO = "124";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -520,7 +520,7 @@
     else if (c.laku != null || (!x.kirim && x.saldo)) {
       h += polos ? '<div hidden>' : '<div class="calc">';
       var lama = (x.saldo || 0) - (x.cabang || 0) - ps.sel + krLama(x).potong;
-      if (lama) h += '<div class="r"><span>' + (lama > 0 ? "Belum diambil sebelumnya" : "Potongan packaging") + '</span><span>' + rp(lama) + '</span></div>';
+      if (lama) h += '<div class="r"><span>' + (x.ikut ? "Setoran hari lalu" : lama > 0 ? "Belum diambil sebelumnya" : "Potongan packaging") + '</span><span>' + rp(lama) + '</span></div>';
       if (x.cabang && !rc.ok.length) h += '<div class="r"><span>Laku di cabang</span><span>' + rp(x.cabang) + '</span></div>';
       if (c.laku != null && ps.qty && c.laku >= ps.qty) {
         if (c.laku > ps.qty) h += '<div class="r"><span>' + tp + 'Titipan laku ' + (c.laku - ps.qty) + ' × ' + rp(x.harga) + '</span><span>' + rp((c.laku - ps.qty) * x.harga) + '</span></div>';
@@ -540,6 +540,7 @@
       h += '</div>';
       rc.belum.filter(function (r) { return !(r.tgl === S.data.tanggal || !r.tgl) || !sc.L.some(function (e) { return e.nama === r.cabang; }); }).forEach(function (r) { h += '<p class="hint">' + esc(namaCab(r.cabang)) + ': bawa ' + (r.bawa || 0) + (r.laku != null ? ', laku ' + r.laku : '') + ', belum diterima pusat, jadi belum masuk hitungan di atas.</p>'; });
       if (x.tipe === "cash" && !st) {
+        if ((x.lama || x.ikut) && S.data.tanggal === S.data.hariIni) h += '<label class="tf lm-c"><input type="checkbox" data-ikut' + (x.ikut ? " checked" : "") + '><span class="nm"><b>Sekalian yang kemarin</b><small>' + (x.ikut ? "diambil dari uang hari ini" : "nggak ikut dibayar") + '</small></span><span class="amt">' + rp(x.ikut || x.lama) + '</span></label>';
         h += c.bayar > 0
           ? tombolBayar(c.bayar)
           : c.bayar < 0
@@ -554,8 +555,11 @@
       if (pk) h += '<p class="hint">Packaging ' + rp(pk) + ' (ambil sore) dipotong dari setoran besok.</p>';
       if (sendiri && ((ps.qty && c.laku != null) || (rc.ok.length && (c.laku != null || !x.kirim)))) h += tombolChat(x.nama, chatSetoran([x]), ps.qty ? "chat setoran + pesanan" : "rincian setoran");
     }
-    if (x.lama && c.laku != null && S.data.tanggal === S.data.hariIni) h += '<button type="button" class="btn-s lm-k" data-lama="' + x.row + '">Hari lalu belum dibayar ' + rp(x.lama) + ' ›</button>';
+    if ((x.lama || x.ikut) && c.laku != null && S.data.tanggal === S.data.hariIni) h += st
+      ? (x.lama ? '<button type="button" class="btn-s lm-k" data-lama="' + x.row + '">Hari lalu belum dibayar ' + rp(x.lama) + ' ›</button>' : '')
+      : (x.ikut ? '' : '<button type="button" class="btn-s lm-k" data-lama="' + x.row + '">Yang kemarin sudah dibayar? Catat ›</button>');
     d.innerHTML = h + '</div>'; ikatLama(d);
+    var ik = d.querySelector("[data-ikut]"); if (ik) ik.onchange = function () { S.ikut[S.data.tanggal + "|" + x.row] = ik.checked; ikutLama(x, ik.checked); tulis(K_HARI, S.data); render(); };
     if (!tanpaPusat) {
       var b = d.querySelectorAll(".step button");
       b[0].onclick = function () { catat(x, "sisa", x.sisa == null ? 0 : Math.max(0, x.sisa - 1), x.sisa == null ? x.nama + " habis" : undefined); };
@@ -1743,6 +1747,13 @@
   function pisahLama(m) {
     if (m.tipe !== "cash" || !(m.lalu > 0)) return;
     m.lama = m.lalu; m.saldo -= m.lalu; m.tagihan -= m.lalu; delete m.lalu; delete m.kresekLama;   // kresek minggu lalu sudah terhitung di utang lamanya
+    if (S.ikut[S.tanggal + "|" + m.row]) ikutLama(m, true);
+  }
+  // Centang di kartu Sisa: utang lama ikut dibayar bareng kartu hari ini (ikut), atau tetap terpisah (lama)
+  S.ikut = {};
+  function ikutLama(m, ya) {
+    var rpL = ya ? m.lama : -m.ikut; if (!rpL) return;
+    m.saldo += rpL; m.tagihan += rpL; if (ya) { m.ikut = m.lama; delete m.lama; } else { m.lama = m.ikut; delete m.ikut; }
   }
   function mitraLama() { return S.data && S.data.tanggal === S.data.hariIni ? S.data.mitra.filter(function (x) { return x.lama; }) : []; }
   function tombolLama() {
