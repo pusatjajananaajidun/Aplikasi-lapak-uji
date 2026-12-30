@@ -12,7 +12,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "121 (29 Des, masuk tanpa PIN)", VERSI_NO = "121";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "122 (29 Des, masuk tanpa PIN)", VERSI_NO = "122";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -571,17 +571,19 @@
     ikatSisaCabang(d, x, sc.L);
     ikatKr(d, x);
     ikatKrLama(d, x);
-    d.querySelectorAll(".pay:not([disabled]),.pay-dulu").forEach(function (p) { p.onclick = function () { tetapBuka(); catatSisa(); catat(x, "bayar", null, c.bayar < 0 ? x.nama + " bayar kurangnya " + rp(-c.bayar) : x.nama + " dibayar " + rp(c.bayar), "kini" in p.dataset); }; });
-    var t = d.querySelector(".hold:not([data-batal]):not(.pay-dulu)"); if (t) t.onclick = function () { tetapBuka(); catatSisa(); catat(x, "tahan", null, c.bayar < 0 ? rp(-c.bayar) + " dipotong dari setoran besok" : x.nama + " ditahan ke besok"); };
+    d.querySelectorAll(".pay:not([disabled]),.pay-kini").forEach(function (p) { p.onclick = function () { if ("kini" in p.dataset && !setujuUang(x.nama, c.bayar)) return; tetapBuka(); catatSisa(); catat(x, "bayar", null, c.bayar < 0 ? x.nama + " bayar kurangnya " + rp(-c.bayar) : x.nama + " dibayar " + rp(c.bayar), "kini" in p.dataset); }; });
+    var t = d.querySelector(".hold:not([data-batal]):not(.pay-kini)"); if (t) t.onclick = function () { tetapBuka(); catatSisa(); catat(x, "tahan", null, c.bayar < 0 ? rp(-c.bayar) + " dipotong dari setoran besok" : x.nama + " ditahan ke besok"); };
     var u = d.querySelector("[data-batal]"); if (u) u.onclick = function () { catat(x, "batal", null, x.nama + " dibatalkan"); };
     ikatSalinChat(d);
     ikatLaporan(d, x);
     return d;
   }
-  // Tombol bayar tunai. Kartu hari lalu punya dua: uangnya dikasih hari ini, atau dulu sudah dikasih dan baru dicatat sekarang.
+  // Uang hari ini cuma boleh berkurang karena setoran hari lalu kalau orangnya menyetujui
+  function setujuUang(siapa, n) { return confirm((n < 0 ? "Uang dari " + siapa + " " + rp(-n) + " masuk ke uang hari ini?" : "Bayar " + siapa + " " + rp(n) + " pakai uang hari ini?") + "\n\nUang yang harus ada hari ini " + (n < 0 ? "bertambah " : "berkurang ") + rp(Math.abs(n)) + "." + (n < 0 ? "" : " Kalau uangnya sudah dikasih sebelumnya, pilih Batal lalu pencet \"Sudah dibayar\".")); }
+  // Tombol bayar tunai. Kartu hari lalu punya dua: sudah dikasih dulu dan baru dicatat sekarang, atau pakai uang hari ini.
   function tombolBayar(rpB) {
     if (S.data.tanggal >= (S.data.hariIni || S.data.tanggal)) return '<div class="acts"><button type="button" class="pay">Bayar ' + rp(rpB) + '</button><button type="button" class="hold">Belum diambil</button></div>';
-    return '<button type="button" class="pay" data-kini>Bayar hari ini ' + rp(rpB) + '</button><button type="button" class="hold pay-dulu">Sudah dikasih ' + tglDM(S.data.tanggal) + ', baru dicatat</button><button type="button" class="hold">Belum diambil</button>';
+    return '<button type="button" class="pay">Sudah dibayar ' + rp(rpB) + '</button><button type="button" class="hold pay-kini" data-kini>Bayar pakai uang hari ini</button><button type="button" class="hold">Belum diambil</button>';
   }
   // Pesanan pembeli yang masuk setoran baris ini di tanggal yang dibuka (dari data menu Pesanan)
   function psnDi(x) {
@@ -673,8 +675,8 @@
     var adaPsn = L.some(function (x) { return psnDi(x).qty; });
     if (!belumIsi && (adaPsn || Object.keys(perCab).length)) h += tombolChat(nama, chatSetoran(L), adaPsn ? "chat setoran + pesanan" : "rincian setoran");
     d.innerHTML = h;
-    d.querySelectorAll(".pay,.pay-dulu").forEach(function (p) { p.onclick = function () { buka.forEach(function (x, i) { catat(x, "bayar", null, i === buka.length - 1 ? nama + " dibayar semua " + rp(jml) : null, "kini" in p.dataset); }); }; });
-    var t = d.querySelector(".hold:not(.pay-dulu)"); if (t) t.onclick = function () { buka.forEach(function (x, i) { catat(x, "tahan", null, i === buka.length - 1 ? nama + " ditahan ke besok" : null); }); };
+    d.querySelectorAll(".pay,.pay-kini").forEach(function (p) { p.onclick = function () { if ("kini" in p.dataset && !setujuUang(nama, jml)) return; buka.forEach(function (x, i) { catat(x, "bayar", null, i === buka.length - 1 ? nama + " dibayar semua " + rp(jml) : null, "kini" in p.dataset); }); }; });
+    var t = d.querySelector(".hold:not(.pay-kini)"); if (t) t.onclick = function () { buka.forEach(function (x, i) { catat(x, "tahan", null, i === buka.length - 1 ? nama + " ditahan ke besok" : null); }); };
     ikatSalinChat(d);
     ikatLaporan(d, L[0]);
     return d;
@@ -973,7 +975,7 @@
       render();
     }).catch(function () { if (U.bKunci !== kunci) return; U.bBusy = false; U.bPesan = "Tidak ada sinyal untuk menghitung pembayaran."; render(); });
   }
-  function bayarBaru() { U.bayar = null; U.bPilih = null; U.bPkg = true; U.nota = null; U.bLewat = null; muatBayar(); }
+  function bayarBaru() { U.bayar = null; U.bPilih = null; U.bPkg = true; U.nota = null; U.bLewat = null; U.bKas = false; muatBayar(); }
   // Cara bayar awal ikut cara bayar mitranya (mitra cash = Cash, mitra transfer = Transfer); tetap bisa diganti
   function lewatU() {
     if (U.bLewat) return U.bLewat;
@@ -1064,7 +1066,8 @@
     if (B.blok) h += '<p class="hint">' + esc(B.blok) + '</p>';
     else if (B.bolehBayar) {
       h += '<div class="who-k"><span class="hint" style="align-self:center">Lewat</span>' + ["Transfer", "Cash"].map(function (x) { return '<button type="button" data-bl="' + x + '" class="' + (lewatU() === x ? "on" : "") + '">' + x + '</button>'; }).join("") + '</div>' +
-        (lewatU() === "Cash" ? '<p class="hint">Uang cash ini ikut dihitung di menu Kas: uang hari ini berkurang sebesar jumlah yang dibayar.</p>' : '') +
+        (lewatU() !== "Cash" ? '' : U.dari >= B.hariIni ? '<p class="hint">Uang hari ini berkurang sebesar jumlah yang dibayar.</p>'
+          : '<label class="tf"><input type="checkbox" id="b-kas"' + (U.bKas ? " checked" : "") + '><span class="nm"><b>Ambil dari uang hari ini</b><small>' + (U.bKas ? "Uang yang harus ada hari ini berkurang " + rp(B.total) : "Nggak dicentang = uangnya sudah dikasih dulu, uang hari ini nggak berubah" + (U.sampai >= B.hariIni ? " kecuali buat jualan hari ini" : "")) + '</small></span></label>') +
         '<button type="button" class="pay" id="b-bayar"' + (U.bBusy ? " disabled" : "") + '>Sudah dibayar ' + rp(B.total) + '</button>' +
         '<p class="hint">Pencet setelah uangnya benar-benar dikirim. Hari-hari ini lalu ditandai lunas, jadi tidak bisa terbayar dua kali.</p>';
     } else h += '<p class="hint">Konfirmasi bayar hanya bisa dari PIN owner.</p>';
@@ -1076,16 +1079,17 @@
       };
     });
     var bp = box.querySelector("#b-pkg"); if (bp) bp.onchange = function () { U.bPkg = bp.checked; muatBayar(); };
+    var bk = box.querySelector("#b-kas"); if (bk) bk.onchange = function () { U.bKas = bk.checked; render(); };
     box.querySelectorAll("[data-bl]").forEach(function (b) { b.onclick = function () { U.bLewat = b.dataset.bl; render(); }; });
     var bb = box.querySelector("#b-bayar");
     if (bb) bb.onclick = function () {
-      if (!confirm("Catat " + U.nama + " sudah dibayar " + rp(B.total) + " (" + lewatU() + ") untuk " + tglR(U.dari, U.sampai) + "?")) return;
+      if (!confirm("Catat " + U.nama + " sudah dibayar " + rp(B.total) + " (" + lewatU() + (lewatU() === "Cash" && U.dari < B.hariIni ? U.bKas ? ", dari uang hari ini" : ", sudah dikasih dulu" : "") + ") untuk " + tglR(U.dari, U.sampai) + "?")) return;
       U.bBusy = true; render();
-      api("bayarSimpan", { nama: U.nama, dari: U.dari, sampai: U.sampai, pilih: U.bPilih || [], pkg: U.bPkg !== false, lewat: lewatU(), total: B.total }).then(function (res) {
+      api("bayarSimpan", { nama: U.nama, dari: U.dari, sampai: U.sampai, pilih: U.bPilih || [], pkg: U.bPkg !== false, lewat: lewatU(), dulu: lewatU() === "Cash" && U.dari < B.hariIni && !U.bKas, total: B.total }).then(function (res) {
         U.bBusy = false; if (sesiHabis(res)) return;
         if (!res.ok) { toast(res.pesan); if (res.baru) { U.bayar = Object.assign(res.baru, { riwayat: B.riwayat, bolehBayar: B.bolehBayar }); } render(); return; }
         var b = res.riwayat.filter(function (x) { return x.id === res.id; })[0];
-        U.nota = b ? notaBayar(b) : null; U.bayar.riwayat = res.riwayat; toast("Pembayaran " + U.nama + " tercatat");
+        U.bKas = false; U.nota = b ? notaBayar(b) : null; U.bayar.riwayat = res.riwayat; toast("Pembayaran " + U.nama + " tercatat");
         var kunci = U.bKunci; muatBayarDiam(kunci);
       }).catch(function () { U.bBusy = false; toast("Tidak ada sinyal. Cek riwayat pembayaran sebelum mencoba lagi."); muatBayar(); });
     };
