@@ -1053,3 +1053,8 @@ html.g .bk-t b{white-space:nowrap;font-size:clamp(15px,4.6vw,22px)}
 html.g .msk.g2 .btn-g{max-width:320px;height:52px}
 .kg-id{display:block}.kg-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .sb-s{font-size:20px;letter-spacing:1px;font-family:ui-monospace,Menlo,monospace;user-select:all}
+
+/* Versi 129 (1 Jan 2027): Kabari mitra */
+.kb-c summary{font-weight:600;cursor:pointer;padding:12px 0}
+html.g .kb .pr-act > *{min-height:44px;padding:0 14px;text-decoration:none}
+.kb-c p{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--isi);border-radius:14px;padding:12px;margin:0 0 12px}
