@@ -16,7 +16,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "127 (31 Des, buku packaging)", VERSI_NO = "127";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "128 (1 Jan, masuk ID dan sandi atau Google)", VERSI_NO = "128";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -160,36 +160,51 @@
   }
 
   /* ---------- Tampilan: masuk ---------- */
-  // v125: masuk cuma Google. PIN ditutup di server (30-tanpa-pin.sql), jadi layar angka tidak pernah tampil lagi.
-  var LAYAR_PIN = false;
+  // v128: masuk pakai ID + sandi (server 32-login-sandi.sql) atau Google. Sandi sementara dari owner wajib diganti dulu (S.ganti).
+  var K_ID = P_SIMPAN + "idMasuk", SVG_G = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
   function viewPin(a) {
-    var pakaiPin = false, cadangan = false;
-    // PIN petugas 4 angka, owner 6: tampil 4 bulatan, bertambah sendiri kalau diketik lebih dari 4
-    var dots = ""; for (var i = 0; i < Math.max(4, S.pin.length); i++) dots += '<span class="' + (i < S.pin.length ? "on" : "") + '"></span>';
-    var keys = "";
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].forEach(function (k) { keys += '<button type="button" data-k="' + k + '"' + (k === "OK" ? ' class="ok"' : "") + ' aria-label="' + (k === "⌫" ? "Hapus" : k) + '">' + k + '</button>'; });
-    a.innerHTML = '<div class="pin msk' + (pakaiPin ? "" : " g1") + '"><div class="logo"><img src="logo-putih.png" alt="Pusat Jajanan Aa Jidun"></div><h1>Lapak Pasir Koja</h1><p class="hint">' + (pakaiPin ? 'Masukkan PIN kamu, lalu pencet OK</p><div class="dots">' + dots + '</div>' : 'Pakai akun Google yang sudah didaftarkan owner</p>') +
-      '<div class="err" role="status">' + esc(S.err) + '</div>' + (LEWAT_HTTP ? '<p class="hint">Masih ada catatan yang belum terkirim di HP ini. Jangan hapus data browser, kabari Aa Jidun.</p>' : '') + (pakaiPin ? '<div class="keys">' + keys + '</div>' : '') +
-      '<button type="button" class="btn-g" id="masuk-google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Masuk dengan Google</button>' +
-      (pakaiPin ? '<p class="hint">Pakai akun Google yang sudah didaftarkan owner.</p>' : '') + (S.gLama ? '<button type="button" class="btn-s" id="google-lama">Coba cara lama</button>' : '') + (cadangan ? '<button type="button" class="btn-s" id="pakai-pin">Pakai PIN</button>' : '') + '</div>';
+    var G = S.ganti, bisa = !S.sibukMasuk ? "" : " disabled";
+    var isi = G ? '<form class="msk-f" id="f-ganti" novalidate><p class="hint">Buat sandi baru untuk <b>' + esc(G.id) + '</b>. Minimal 10 karakter, ada huruf dan angka. Jangan pakai nama, tanggal lahir, atau kata yang gampang ditebak.</p>' +
+        '<input type="text" name="username" autocomplete="username" value="' + esc(G.id) + '" hidden>' +
+        '<input id="m-baru" type="password" autocomplete="new-password" placeholder="Sandi baru" aria-label="Sandi baru" maxlength="64">' +
+        '<input id="m-baru2" type="password" autocomplete="new-password" placeholder="Ulangi sandi baru" aria-label="Ulangi sandi baru" maxlength="64">' +
+        '<button type="submit" class="pay"' + bisa + '>Simpan dan masuk</button><button type="button" class="btn-s" id="m-batal">Batal</button></form>'
+      : '<form class="msk-f" id="f-sandi" novalidate><input id="m-id" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ID" aria-label="ID" maxlength="30" value="' + esc(S.idMasuk || baca(K_ID) || "") + '">' +
+        '<input id="m-sandi" name="password" type="password" autocomplete="current-password" placeholder="Sandi" aria-label="Sandi" maxlength="64">' +
+        '<button type="submit" class="pay"' + bisa + '>Masuk</button></form><div class="atau"><span>atau</span></div>' +
+        '<button type="button" class="btn-g" id="masuk-google">' + SVG_G + 'Masuk dengan Google</button>' + (S.gLama ? '<button type="button" class="btn-s" id="google-lama">Coba cara lama</button>' : '') +
+        '<p class="hint">ID dan sandi dari Aa Jidun. Lupa sandi? Minta sandi sementara yang baru ke Aa Jidun.</p>';
+    a.innerHTML = '<div class="pin msk g2"><div class="logo"><img src="logo-putih.png" alt="Pusat Jajanan Aa Jidun"></div><h1>Lapak Pasir Koja</h1>' +
+      '<div class="err" role="status">' + esc(S.err) + '</div>' + (LEWAT_HTTP ? '<p class="hint">Masih ada catatan yang belum terkirim di HP ini. Jangan hapus data browser, kabari Aa Jidun.</p>' : '') + isi + '</div>';
+    var f = a.querySelector("form");
+    if (G) { f.onsubmit = function (e) { e.preventDefault(); gantiSandi(a.querySelector("#m-baru").value, a.querySelector("#m-baru2").value); }; a.querySelector("#m-batal").onclick = function () { S.ganti = null; S.err = ""; render(); }; setTimeout(function () { var i = a.querySelector("#m-baru"); if (i) i.focus(); }, 50); return; }
+    f.onsubmit = function (e) { e.preventDefault(); masukSandi(a.querySelector("#m-id").value, a.querySelector("#m-sandi").value); };
     a.querySelector("#masuk-google").onclick = masukGoogle;
     if (S.gLama) a.querySelector("#google-lama").onclick = masukGoogleLama;
-    if (cadangan) a.querySelector("#pakai-pin").onclick = function () { S.pakaiPin = true; S.err = ""; render(); };
-    a.querySelectorAll("[data-k]").forEach(function (b) {
-      b.onclick = function () {
-        var k = b.dataset.k; S.err = "";
-        if (k === "⌫") S.pin = S.pin.slice(0, -1);
-        else if (k === "OK") return masuk();
-        else if (S.pin.length < 6) S.pin += k;
-        render();
-      };
-    });
   }
-  function masuk() {
-    if (S.pin.length < 4) { S.err = "PIN minimal 4 angka."; render(); return; }
+  function masukSandi(id, sandi) {
+    id = String(id || "").trim().toLowerCase(); S.idMasuk = id;
+    if (!id || !sandi) { S.err = "Isi ID dan sandi."; render(); return; }
     if (!window.API_URL) { S.err = "Aplikasi belum disambungkan ke server."; render(); return; }
-    var pin = S.pin; S.pin = ""; S.err = "Mengecek PIN…"; render();
-    api("login", { pin: pin, perangkat: perangkatId() }).then(masukJadi).catch(function () { S.err = "Tidak ada sinyal. PIN butuh internet untuk masuk pertama kali."; render(); });
+    if (!navigator.onLine) { S.err = "Tidak ada sinyal. Masuk butuh internet."; render(); return; }
+    S.sibukMasuk = true; S.err = "Mengecek…"; render();
+    api("loginSandi", { id: id, sandi: sandi, perangkat: perangkatId() }).then(function (res) {
+      S.sibukMasuk = false;
+      if (res.ganti) { S.ganti = { id: id, lama: sandi }; S.err = res.pesan; render(); return; }   // sandi sementara cuma di memori, tidak disimpan di HP
+      if (res.ok) tulis(K_ID, id);
+      masukJadi(res);
+    }).catch(function () { S.sibukMasuk = false; S.err = "Tidak ada sinyal. Coba lagi."; render(); });
+  }
+  function gantiSandi(baru, ulang) {
+    var G = S.ganti;
+    if (baru !== ulang) { S.err = "Dua sandi baru itu belum sama."; render(); return; }
+    if (baru.length < 10 || !/[A-Za-z]/.test(baru) || !/[0-9]/.test(baru)) { S.err = "Sandi minimal 10 karakter, ada huruf dan angka."; render(); return; }
+    S.sibukMasuk = true; S.err = "Menyimpan…"; render();
+    api("sandiGanti", { id: G.id, lama: G.lama, baru: baru, perangkat: perangkatId() }).then(function (res) {
+      S.sibukMasuk = false;
+      if (!res.ok) { S.err = res.pesan; if (/lama salah|Terlalu banyak/.test(res.pesan || "")) S.ganti = null; render(); return; }
+      S.ganti = null; tulis(K_ID, G.id); masukJadi(res); toast("Sandi baru tersimpan");
+    }).catch(function () { S.sibukMasuk = false; S.err = "Tidak ada sinyal. Coba lagi."; render(); });
   }
   function perangkatId() {
     var hp; try { hp = localStorage.getItem(P_SIMPAN + "perangkat"); if (!hp) { hp = uid().replace(/[^a-z0-9]/g, "").slice(0, 20); localStorage.setItem(P_SIMPAN + "perangkat", hp); } } catch (e) { hp = ""; }
@@ -197,7 +212,7 @@
   }
   function masukJadi(res) {
     if (!res.ok) { S.err = res.pesan; S.gGagal = true; render(); return; }
-    S.gGagal = S.gLama = S.pakaiPin = false; tulis(K_GOOGLE, null);
+    S.gGagal = S.gLama = false; S.ganti = null; tulis(K_GOOGLE, null);
     S.sesi = { token: res.token, nama: res.nama, peran: res.peran }; tulis(K_SESI, S.sesi);
     S.err = ""; S.tanggal = null; render(); muatHari();
   }
@@ -2816,7 +2831,7 @@
   }
   var KI = { teks: null, busy: false };
   // Login Google (owner): email Google mana boleh masuk sebagai akun siapa
-  var KG = { akun: null, busy: false, pesan: "", pin: null };
+  var KG = { akun: null, busy: false, pesan: "", sandi: null, sb: null };
   function kelolaGoogle(isi) {
     KG.busy = true; renderLatar();
     api("kelolaGoogle", isi || {}).then(function (res) {
@@ -2825,15 +2840,30 @@
       KG.akun = res.akun; KG.pesan = ""; if (isi && isi.email) toast(isi.cabut ? "Email dicabut" : "Email didaftarkan"); render();
     }).catch(function () { KG.busy = false; KG.pesan = "Tidak ada sinyal. Coba lagi."; render(); });
   }
+  // v128: ID dan sandi tiap akun (owner). Sandi sementara cuma tampil sekali di KG.sb.
+  function kelolaSandi(isi, lalu) {
+    KG.sBusy = true; renderLatar();
+    api("kelolaSandi", isi || {}).then(function (res) {
+      KG.sBusy = false; if (sesiHabis(res)) return;
+      if (!res.ok) { toast(res.pesan || "Gagal."); render(); return; }
+      KG.sandi = res.akun; if (res.sandi) KG.sb = { nama: res.nama, id: res.id, sandi: res.sandi }; if (lalu) toast(lalu); render();
+    }).catch(function () { KG.sBusy = false; toast("Tidak ada sinyal. Coba lagi."); render(); });
+  }
   function viewGoogle() {
     if (!KG.akun && !KG.busy && !KG.pesan) kelolaGoogle();
-    var h = '<div class="m"><b>Login Google</b><p class="hint">Email Google yang boleh masuk aplikasi, per akun. Dicabut = langsung keluar dari aplikasi. Masuk aplikasi cuma lewat Google, tanpa PIN. Gmail baru juga harus ditambahkan di Test users Google Cloud.</p>';
+    if (!KG.sandi && !KG.sBusy) kelolaSandi();
+    var h = '<div class="m"><b>Masuk aplikasi</b><p class="hint">Tiap akun bisa masuk pakai ID dan sandi, atau pakai Google. Sandi sementara cuma tampil sekali: kasih langsung ke orangnya, jangan lewat grup. Dia wajib ganti sandi waktu pertama masuk. Gmail baru juga harus ditambahkan di Test users Google Cloud.</p>';
     if (KG.pesan) h += '<div class="banner">' + esc(KG.pesan) + '</div>';
-    if (KG.pin) h += '<div class="banner">PIN baru ' + esc(KG.pin.nama) + ': <b style="font-size:22px;letter-spacing:3px">' + esc(KG.pin.pin) + '</b><br>Catat sekarang dan kasih langsung ke ' + esc(KG.pin.nama) + '. PIN ini tidak bisa dilihat lagi. <button type="button" class="btn-s" id="kg-pin-ok">Sudah dicatat</button></div>';
+    if (KG.sb) h += '<div class="banner">Sandi sementara ' + esc(KG.sb.nama) + '<br>ID: <b>' + esc(KG.sb.id) + '</b><br>Sandi: <b class="sb-s">' + esc(KG.sb.sandi) + '</b><br>Kasih langsung ke ' + esc(KG.sb.nama) + '. Sandi ini tidak bisa dilihat lagi, dan wajib diganti waktu pertama masuk. <button type="button" class="btn-s" id="kg-sb-ok">Sudah dicatat</button></div>';
     if (!KG.akun) return h + '<p class="hint">' + (KG.busy ? "Memuat…" : "") + '</p></div>';
     var peran = { owner: "Owner", petugas: "Petugas", cabang: "Cabang" };
     KG.akun.forEach(function (a) {
-      h += '<div class="kg-r"><span><b>' + esc(a.nama) + '</b> <small class="hint">' + (peran[a.peran] || esc(a.peran)) + '</small></span><span>' +
+      var sd = (KG.sandi || []).filter(function (x) { return x.id === a.id; })[0] || {};
+      h += '<div class="kg-r"><span><b>' + esc(a.nama) + '</b> <small class="hint">' + (peran[a.peran] || esc(a.peran)) + '</small>' +
+        '<small class="hint kg-id">' + (sd.loginId ? 'ID ' + esc(sd.loginId) + ' · ' + (sd.sandi === "ada" ? "sandi aktif" : sd.sandi === "sementara" ? "sandi sementara, belum diganti" : "belum ada sandi") : "belum ada ID") + '</small>' +
+        '<span class="kg-b"><button type="button" class="btn-s" data-sid="' + a.id + '">' + (sd.loginId ? "Ubah ID" : "Atur ID") + '</button>' +
+        (sd.loginId ? '<button type="button" class="btn-s" data-sbuat="' + a.id + '">Sandi sementara</button>' : '') +
+        (sd.sandi ? '<button type="button" class="btn-s" data-shapus="' + a.id + '">Hapus sandi</button>' : '') + '</span></span><span>' +
         (a.email.length ? a.email.map(function (e) { return '<span class="kg-e">' + esc(e) + ' <button type="button" class="btn-s" data-gc="' + esc(e) + '" aria-label="Cabut ' + esc(e) + '">Cabut</button></span>'; }).join("") : '<small class="hint">belum ada email</small>') + '</span></div>';
     });
     h += '<div class="kg-add"><input type="email" id="kg-email" placeholder="nama@gmail.com" autocomplete="off" autocapitalize="off"><select id="kg-akun">' +
@@ -2860,7 +2890,7 @@
       if (S.sesi.peran === "owner") h += '<a class="m" href="semua-link.html" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><b>Semua link (khusus owner) ›</b><p class="hint">Brand book, logo, simulasi cabang, contoh form pesanan, panduan, catatan ide: semua di satu halaman.</p></a>';
       if (S.sesi.peran === "owner") h += viewGoogle();
       h += '<div class="m"><b>Aplikasi petugas</b><p class="hint" style="word-break:break-all">' + esc(app) + '</p><div class="ps-act"><button type="button" class="btn-s" data-sl="' + esc(app) + '">Salin</button></div>' +
-        '<p class="hint">Buka di HP petugas, lalu Tambah ke Layar Utama. Masuk dengan Google, akunnya didaftarkan dulu di Login Google.</p></div>' +
+        '<p class="hint">Buka di HP petugas, lalu Tambah ke Layar Utama. Masuk pakai ID dan sandi dari owner, atau Google yang sudah didaftarkan.</p></div>' +
         '<div class="m"><div class="mh"><b>Link laporan mitra</b><span class="tag">' + urut.length + ' link</span></div>' +
         '<input type="search" id="k-ql" placeholder="Cari nama, nomor, atau produk…" value="' + esc(K.ql || "") + '">' +
         '<p class="hint">Link ini rahasia, kirim ke mitranya masing-masing. Jangan dibagikan di grup.</p>';
@@ -2903,17 +2933,18 @@
       if (!nm) { toast("Pilih akunnya."); return; }
       if (confirm(em + " boleh masuk aplikasi sebagai " + nm + "?")) kelolaGoogle({ email: em, petugas: id });
     };
-    if (el("kg-pin-ok")) el("kg-pin-ok").onclick = function () { KG.pin = null; render(); };
-    box.querySelectorAll("[data-pinbaru]").forEach(function (b) { b.onclick = function () {
-      var id = +b.dataset.pinbaru, nm = ((KG.akun || []).filter(function (x) { return x.id === id; })[0] || {}).nama || "petugas ini";
-      if (!confirm("Buat PIN baru untuk " + nm + "? PIN lama langsung tidak bisa dipakai, dan " + nm + " keluar dari aplikasi.")) return;
-      KG.busy = true; renderLatar();
-      api("kelolaPinPetugas", { petugas: id }).then(function (res) {
-        KG.busy = false; if (sesiHabis(res)) return;
-        if (!res.ok) { toast(res.pesan || "Gagal."); render(); return; }
-        KG.pin = { nama: res.nama, pin: res.pin }; render();
-      }).catch(function () { KG.busy = false; toast("Tidak ada sinyal. Coba lagi."); render(); });
-    }; });
+    if (el("kg-sb-ok")) el("kg-sb-ok").onclick = function () { KG.sb = null; render(); };
+    var namaAkun = function (id) { return ((KG.akun || []).filter(function (x) { return x.id === id; })[0] || {}).nama || "akun ini"; };
+    var sdAkun = function (id) { return (KG.sandi || []).filter(function (x) { return x.id === id; })[0] || {}; };
+    box.querySelectorAll("[data-sid]").forEach(function (b) { b.onclick = function () {
+      var id = +b.dataset.sid, v = prompt("ID untuk " + namaAkun(id) + " (huruf kecil, angka, titik, strip; mis. teh.indah)", sdAkun(id).loginId || "");
+      if (v != null && v.trim()) kelolaSandi({ petugas: id, id: v.trim().toLowerCase() }, "ID disimpan"); }; });
+    box.querySelectorAll("[data-sbuat]").forEach(function (b) { b.onclick = function () {
+      var id = +b.dataset.sbuat, nm = namaAkun(id);
+      if (confirm("Buat sandi sementara untuk " + nm + "? Sandi lamanya langsung tidak berlaku, dan " + nm + " keluar dari HP yang masuk pakai sandi.")) kelolaSandi({ petugas: id, buat: true }); }; });
+    box.querySelectorAll("[data-shapus]").forEach(function (b) { b.onclick = function () {
+      var id = +b.dataset.shapus, nm = namaAkun(id);
+      if (confirm("Hapus sandi " + nm + "? Dia cuma bisa masuk pakai Google sampai dibuatkan sandi sementara baru.")) kelolaSandi({ petugas: id, hapus: true }, "Sandi dihapus"); }; });
     box.querySelectorAll("[data-gc]").forEach(function (b) { b.onclick = function () {
       if (confirm("Cabut " + b.dataset.gc + "? Kalau sedang masuk, langsung keluar.")) kelolaGoogle({ email: b.dataset.gc, cabut: true }); }; });
     if (el("k-salin")) el("k-salin").onclick = function () { var t = K.link; if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast("Link tersalin"); }, function () { toast(t); }); else toast(t); };

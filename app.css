@@ -1040,3 +1040,16 @@ html.g .msk .hint,html.g .msk .err{padding:0 20px}
 #buku .who-k{margin:10px 0}
 #buku .calc .r > span:last-child,#kas .calc .r > span:last-child{white-space:nowrap;text-align:right}
 html.g .bk-t b{white-space:nowrap;font-size:clamp(15px,4.6vw,22px)}
+
+/* Versi 128 (1 Jan 2027): masuk pakai ID dan sandi, atau Google */
+.msk-f{display:flex;flex-direction:column;gap:10px;width:100%;max-width:320px}
+.msk-f input{font:inherit;font-size:16px;height:52px;padding:0 16px;border:1px solid #C3CFCC;border-radius:14px;background:#fff;color:var(--ink);width:100%}
+@media (prefers-color-scheme: dark){.msk-f input{background:#161d1c;border-color:#46534F}}
+.msk-f input:focus{outline:2px solid var(--pri);outline-offset:1px}
+.msk-f .pay{height:52px;border-radius:14px}
+.msk-f .hint{margin:0;padding:0 !important}
+.msk .atau{display:flex;align-items:center;gap:12px;width:100%;max-width:320px;color:var(--muted);font-size:13px}
+.msk .atau::before,.msk .atau::after{content:"";flex:1;height:1px;background:var(--line)}
+html.g .msk.g2 .btn-g{max-width:320px;height:52px}
+.kg-id{display:block}.kg-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sb-s{font-size:20px;letter-spacing:1px;font-family:ui-monospace,Menlo,monospace;user-select:all}
