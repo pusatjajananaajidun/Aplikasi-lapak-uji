@@ -133,8 +133,7 @@
         h += '<div class="row minus"><span>Kresek minggu ini</span><span>' + rp(-c.kres) + "</span></div>";
         h += rincianKresek({ laku: Object.keys(c.kresItem).reduce(function (a, n) { a[n] = c.laku[n] || 0; return a; }, {}) }, c.kresItem);
       }
-      if (tgRp) h += '<div class="row"><span>Kresek ditanggung Aa</span><span>' + rp(tgRp) + "</span></div>" + rincianKresek({ laku: tg }) +
-        '<p class="note">' + (c.kres ? "Kresek " + Object.keys(tg).map(namaProduk).join(", ") + " ditanggung Aa" : "Kresek minggu ini ditanggung Aa") + ", tidak dipotong dari setoranmu.</p>";
+      if (tgRp) h += '<p class="note">' + (c.kres ? "Kresek " + Object.keys(tg).map(namaProduk).join(", ") + " ditanggung Aa" : "Kresek minggu ini ditanggung Aa") + ", tidak dipotong dari setoranmu.</p>";
     }
     if (S.D.tipe === "transfer") {
       h += '<div class="row tot"><span>' + (w.transfer ? "Ditransfer" : "Akan ditransfer") + "</span><span>" + rp(c.jual - c.kres) + (w.transfer ? ' <span class="tick">✓</span>' : "") + "</span></div>";
@@ -147,7 +146,7 @@
   }
   function ringkas(w, c) {
     if (S.D.tipe === "transfer") return el("div", "sum", "<small>" + (w.transfer ? "Ditransfer" : "Akan ditransfer") + "</small><b>" + rp(c.jual - c.kres) + '</b><span class="st">' + (w.transfer ? "Sudah ditransfer ✓" : "Ditransfer hari Jumat " + panjang(w.jumat)) + (c.jc ? "<br>" + bagian(c.jp, c.per) : "") + "</span>");
-    var st = (!c.aktif ? "Kresek masih ditanggung Aa" : semuaDitanggung() ? "Kresek ditanggung Aa" : c.selesai ? "Sudah termasuk potongan kresek" : "Kresek dipotong hari Jumat") +
+    var st = (!c.aktif ? "Kresek masih ditanggung Aa" : semuaDitanggung() && !c.kres ? "Kresek ditanggung Aa" : c.selesai ? "Sudah termasuk potongan kresek" : "Kresek dipotong hari Jumat") +
       (c.pkg ? " · packaging diambil " + rp(c.pkg) + " (dipotong dari setoran)" : "") + (c.jc ? "<br>" + bagian(c.jp, c.per) : "");
     return el("div", "sum", "<small>Penjualan " + (w.jumat >= S.D.hariIni ? "minggu ini" : "minggu itu") + "</small><b>" + rp(c.jual - (c.selesai ? c.kres : 0)) + '</b><span class="st">' + st + "</span>");
   }
@@ -308,7 +307,7 @@
         if (x.packaging) h += '<div class="row minus"><span>Packaging</span><span>' + rp(-x.packaging) + "</span></div>";
         if (x.sebagian) h += '<div class="row minus"><span>Sudah dibayar sebelumnya</span><span>' + rp(-x.sebagian) + "</span></div>";
         h += '<div class="row tot"><span>Dibayar</span><span>' + rp(x.total) + "</span></div>";
-        var tunda = (x.minggu || []).filter(function (m) { return !m.pilih && m.sisa > 0; });
+        var tunda = (x.minggu || []).filter(function (m) { return !m.pilih && m.sisa > 0 && !(m.item || []).every(function (i) { return !i.sisa || ditanggung(i.nama); }); });
         if (tunda.length) h += '<p class="note">Kresek ' + tunda.map(function (m) { return tglR(m.mulai, m.jumat); }).join(", ") + " belum dipotong di nota ini, nanti dipotong di pembayaran berikutnya.</p>";
       }
       w.innerHTML = h; w.querySelector("button").onclick = function () { S.nota = buka ? null : x.id; render(); };
