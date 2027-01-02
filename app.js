@@ -16,7 +16,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "132 (2 Jan, bebas kresek otomatis)", VERSI_NO = "132";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "133 (2 Jan, kresek yang turun harga)", VERSI_NO = "133";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -1071,8 +1071,8 @@
     if (b.packaging) pot.push("Packaging dipotong " + rp(b.packaging));
     if (b.sebagian) pot.push("Sudah dibayar sebelumnya " + rp(b.sebagian));
     t += "\n\nTotal laku " + B.reduce(function (a, x) { return a + x.pcs; }, 0) + " pcs" + (pot.length ? ", " + rp(b.penjualan) + "\n" + pot.join("\n") : "") + "\n*Dibayar " + rp(b.total) + " lewat " + String(b.lewat || "Transfer").toLowerCase() + "*\n\n";
-    // Kresek yang belum dipotong selalu dengan jumlahnya. Mitra yang bebas kresek tidak ditagih, jadi tidak disebut.
-    var pusat = {}; ((K.data && K.data.mitra) || []).forEach(function (m) { if (m.kresekPusat || m.kresekBebas) pusat[m.nama] = 1; });
+    // Kresek yang belum dipotong selalu dengan jumlahnya. Yang ditanggung pusat (centang di Kelola) tidak ditagih, jadi tidak disebut.
+    var pusat = {}; ((K.data && K.data.mitra) || []).forEach(function (m) { if (m.kresekPusat) pusat[m.nama] = 1; });
     var tunda = M.filter(function (w) { return !w.pilih; }).map(function (w) { return [w, (w.item || []).reduce(function (a, i) { return a + (pusat[i.nama] ? 0 : i.sisa || 0); }, 0)]; }).filter(function (x) { return x[1] > 0; });
     if (tunda.length) t += "Kresek yang belum dipotong, ikut pembayaran berikutnya:\n" + tunda.map(function (x) { return periodeKr(x[0]) + ", " + rp(x[1]); }).join("\n") + "\n";
     var link = linkLaporan();
@@ -2100,7 +2100,7 @@
   }
   // Pesan WA pribadi waktu mengirim link laporan ke mitra (dipakai di Kelola → Mitra dan Link)
   function pesanLink(nama, link) {
-    var L = ((K.data && K.data.mitra) || []).filter(function (x) { return x.nama.replace(/\s*\(.*\)\s*$/, "") === nama; }), bebas = L.length && L.every(function (x) { return x.kresekBebas; });
+    var L = ((K.data && K.data.mitra) || []).filter(function (x) { return x.nama.replace(/\s*\(.*\)\s*$/, "") === nama; }), bebas = L.length && L.every(function (x) { return x.kresekPusat; });
     return "Halo " + nama + ", punten 🙏\n\nMulai sekarang laporan titipan di *Pusat Jajanan Aa Jidun* bisa dicek sendiri dari HP:\n" + link +
       "\n\nIsinya barang masuk, laku, sisa, dan uang yang dibayar tiap hari" + (bebas ? "" : ", plus potongan kresek tiap Jumat") + ".\n\n" +
       "Link ini khusus untuk " + nama + ", tolong jangan disebar ya. Simpan chat ini supaya gampang dibuka lagi.\n" +
@@ -2828,16 +2828,15 @@
     o.rows.forEach(function (i) {
       var m = D.mitra[i], hz = hargaUk(D, m.ukuran), L = pr.filter(function (x) { return x.golongan === m.nama; });
       L.forEach(function (x) { dipakai[x.baris] = 1; });
-      h += '<div class="golk">' + kepalaHarga(m, hz[1], hz[2], L.length) + '<div class="mh"><small class="hint">Kresek ' + m.kresek + (m.kresekPusat || m.kresekBebas ? ' (ditanggung pusat)' : '') + '</small><button type="button" class="btn-s" data-kg="' + i + '">Ubah harga</button></div>' +
-        (m.kresekBebas && !m.kresekPusat ? '<p class="hint">Bebas kresek otomatis, karena setornya ' + rp(hz[1]) + '. Kalau harganya naik di atas ' + rp(Math.min(8000, hz[2] * 0.8)) + ', kreseknya dipotong lagi.</p>' :
-        '<label class="sepakat"><input type="checkbox" data-kpu="' + i + '"' + (m.kresekPusat ? ' checked' : '') + (K.busy ? ' disabled' : '') + '> Kresek ditanggung pusat (tidak dipotong dari mitra)</label>') +
+      h += '<div class="golk">' + kepalaHarga(m, hz[1], hz[2], L.length) + '<div class="mh"><small class="hint">Kresek ' + m.kresek + (m.kresekPusat ? ' (ditanggung pusat)' : '') + '</small><button type="button" class="btn-s" data-kg="' + i + '">Ubah harga</button></div>' +
+        '<label class="sepakat"><input type="checkbox" data-kpu="' + i + '"' + (m.kresekPusat ? ' checked' : '') + (K.busy ? ' disabled' : '') + '> Kresek ditanggung pusat (tidak dipotong dari mitra)</label>' +
         '<div class="chips2">' + (L.length ? L.map(function (x) { return '<span class="' + (x.status === "Produk utama" ? "" : "k") + '">' + esc(x.produk) + (x.status === "Produk utama" ? "" : " · " + esc(x.status.toLowerCase())) + '</span>'; }).join("") : '<span class="hint">belum ada produk</span>') + '</div>' +
         kotakTambah(m.nama, hz[2]) + '</div>';
     });
     var lain = pr.filter(function (x) { return !dipakai[x.baris]; });
     if (lain.length) h += '<div class="golk"><b>Produk lain</b><div class="chips2">' + lain.map(function (x) { return '<span class="k">' + esc(x.produk) + (x.harga ? " · " + rp(x.harga) : "") + '</span>'; }).join("") + '</div></div>';
     h += '<button type="button" class="link-b" id="k-gbaru">+ Tambah golongan harga</button>' +
-      '<p class="hint">Harga setor cuma bisa diubah lewat tombol <b>Ubah harga</b>, dengan konfirmasi sudah disepakati dengan mitra.</p></div>';
+      '<p class="hint">Harga setor cuma bisa diubah lewat tombol <b>Ubah harga</b>, dengan konfirmasi sudah disepakati dengan mitra. Kalau diturunin ke Rp 8.000, kreseknya otomatis ditanggung pusat.</p></div>';
     return h;
   }
   function pilihUkuran(D, uk) { return D.harga.map(function (z) { return '<option value="' + esc(z[0]) + '"' + (z[0] === uk ? " selected" : "") + '>' + esc(z[0]) + ' (setor ' + rp(z[1]) + ')</option>'; }).join(""); }
