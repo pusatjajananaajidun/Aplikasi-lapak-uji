@@ -16,7 +16,7 @@
   function tulis(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function rp(n) { return (n < 0 ? "− " : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID"); }
   function esc(s) { return (s == null ? "" : String(s)).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }   // kutip ikut diamankan: teks dipakai juga di dalam value="..."
-  var VERSI_APP = "133 (2 Jan, kresek yang turun harga)", VERSI_NO = "133";   // naikkan tiap rilis; dicek di bawah halaman Kelola
+  var VERSI_APP = "134 (2 Jan, tanya bebas kresek)", VERSI_NO = "134";   // naikkan tiap rilis; dicek di bawah halaman Kelola
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   // Aturan kresek (sama dengan server): < Rp5.000 dibulatkan ke atas ke Rp500, >= Rp5.000 dibulatkan normal ke Rp500
   function bulat(x) { return x < 5000 ? Math.ceil(x / 500) * 500 : Math.round(x / 500) * 500; }
@@ -717,6 +717,25 @@
     inp.onchange = function () { var n = parseInt(inp.value.replace(/\D/g, ""), 10); S.pindah = true; setTimeout(function () { S.pindah = false; }, 0); setTimeout(function () { if (S.tunda && !sedangKetik()) render(); }, 320); if (isNaN(n)) { S.tunda = true; } else set(n); };
   }
 
+  // Harga setor turun ke 8.000: owner yang memutuskan kreseknya dibebasin atau nggak (server 33)
+  function kartuTanyaKresek(L) {
+    if (!L || !L.length) return "";
+    var t = L[0];
+    return '<div class="banner kr-tanya" role="group" aria-label="Pertanyaan kresek"><b>' + (t.pusat ? "Kresek " + esc(t.nama) + " dipotong lagi?" : "Bebasin " + esc(t.nama) + " dari kresek?") + '</b>' +
+      '<p style="margin:4px 0 10px">Setornya ' + (t.pusat ? "naik" : "turun") + ' dari ' + rp(t.dari) + ' ke ' + rp(t.ke) + '.' + (L.length > 1 ? ' Masih ada ' + (L.length - 1) + ' pertanyaan lagi.' : '') + '</p>' +
+      (!t.pusat && t.lama > 0 ? '<label class="sepakat" style="padding:0 0 12px;background:none"><input type="checkbox" id="kt-lama"' + (S.ktLama === t.nama ? " checked" : "") + '> Hapus juga kresek lama yang belum dipotong, ' + rp(t.lama) + '</label>' : '') +
+      '<div class="ps-act"><button type="button" class="btn-s" data-kt="1">' + (t.pusat ? "Tetap bebas" : "Bebasin") + '</button><button type="button" class="btn-s" data-kt="0">' + (t.pusat ? "Potong lagi" : "Tetap dipotong") + '</button></div></div>';
+  }
+  function ikatTanyaKresek() {
+    var cb = document.getElementById("kt-lama"); if (cb) cb.onchange = function () { S.ktLama = cb.checked ? S.data.kresekTanya[0].nama : null; };   // tahan gambar ulang
+    document.querySelectorAll("[data-kt]").forEach(function (b) { b.onclick = function () {
+      var t = S.data.kresekTanya[0], ya = b.dataset.kt === "1", c = document.getElementById("kt-lama"), lama = ya && !!c && c.checked;
+      if (lama && !confirm("Yakin hapus kresek lama " + t.nama + " " + rp(t.lama) + "? Nggak akan dipotong dari mitranya.")) return;
+      kirimKelola("kelolaKresekPusat", { nama: t.nama, pusat: ya, hapusLama: lama }, ya ? t.nama + " bebas kresek" : "Kresek " + t.nama + " tetap dipotong");
+      document.querySelectorAll("[data-kt]").forEach(function (x) { x.disabled = true; });
+    }; });
+  }
+
   function viewApp(a) {
     var D = S.data, owner = S.sesi.peran === "owner";
     var n = S.antre.length;
@@ -731,6 +750,7 @@
     if (S.offline) h += '<div class="banner">Sinyal putus. Input tetap bisa' + (n ? ", " + n + " data terkirim sendiri waktu sinyal kembali." : ".") + '</div>';
     if (D && D.tanggal !== D.hariIni) h += '<div class="banner">Kamu sedang membuka tanggal ' + esc(D.sheet) + ', bukan hari ini.</div>';
     if (S.pesan) h += '<div class="banner">' + esc(S.pesan) + '</div>';
+    if (owner && D) h += kartuTanyaKresek(D.kresekTanya);
     if (!D) { a.innerHTML = h + (S.offline ? '<p class="hint">Belum ada data tersimpan di HP ini. Sambungkan internet dulu.</p>' : '<div class="list">' + kerangka(4) + '</div>') + akun; ikatAtas(); return; }
     var UTAMA = [["pagi", "Masuk", "sun"], ["sisa", "Sisa", "coins"], ["rekap", "Rekap", "table"], ["kas", "Kas", "wallet"]];
     var LAIN = [["tugas", "Tugas", "clip", "catatan & tugas"], ["ubah", "Laporan mitra", "table", "lihat, ubah & bayar"], ["pkg", "Packaging", "box", "stok · kresek"], ["buku", "Buku packaging", "wallet", "cash · rekening · tukar"], ["produk", "Produk", "tag", "katalog · WA"], ["psn", "Pesanan", "bag", "pembeli"], ["absen", "Absen", "cal", "gaji"], ["cabang", "Cabang", "store", "setor & terima"]]
@@ -1071,9 +1091,9 @@
     if (b.packaging) pot.push("Packaging dipotong " + rp(b.packaging));
     if (b.sebagian) pot.push("Sudah dibayar sebelumnya " + rp(b.sebagian));
     t += "\n\nTotal laku " + B.reduce(function (a, x) { return a + x.pcs; }, 0) + " pcs" + (pot.length ? ", " + rp(b.penjualan) + "\n" + pot.join("\n") : "") + "\n*Dibayar " + rp(b.total) + " lewat " + String(b.lewat || "Transfer").toLowerCase() + "*\n\n";
-    // Kresek yang belum dipotong selalu dengan jumlahnya. Yang ditanggung pusat (centang di Kelola) tidak ditagih, jadi tidak disebut.
-    var pusat = {}; ((K.data && K.data.mitra) || []).forEach(function (m) { if (m.kresekPusat) pusat[m.nama] = 1; });
-    var tunda = M.filter(function (w) { return !w.pilih; }).map(function (w) { return [w, (w.item || []).reduce(function (a, i) { return a + (pusat[i.nama] ? 0 : i.sisa || 0); }, 0)]; }).filter(function (x) { return x[1] > 0; });
+    // Kresek yang belum dipotong selalu dengan jumlahnya. Mitra yang bebas kresek: yang masih perkiraan atau sudah dihapus tidak disebut.
+    var bebas = {}; ((K.data && K.data.mitra) || []).forEach(function (m) { if (m.kresekPusat) bebas[m.nama] = m.kresekHapus || []; });
+    var tunda = M.filter(function (w) { return !w.pilih; }).map(function (w) { return [w, (w.item || []).reduce(function (a, i) { return a + (bebas[i.nama] && (w.perkiraan || bebas[i.nama].indexOf(w.jumat) >= 0) ? 0 : i.sisa || 0); }, 0)]; }).filter(function (x) { return x[1] > 0; });
     if (tunda.length) t += "Kresek yang belum dipotong, ikut pembayaran berikutnya:\n" + tunda.map(function (x) { return periodeKr(x[0]) + ", " + rp(x[1]); }).join("\n") + "\n";
     var link = linkLaporan();
     return t + (link ? "Rincian lengkap: " + link + "\n" : "") + "Hatur nuhun, semoga makin laris 🙏";
@@ -2836,7 +2856,7 @@
     var lain = pr.filter(function (x) { return !dipakai[x.baris]; });
     if (lain.length) h += '<div class="golk"><b>Produk lain</b><div class="chips2">' + lain.map(function (x) { return '<span class="k">' + esc(x.produk) + (x.harga ? " · " + rp(x.harga) : "") + '</span>'; }).join("") + '</div></div>';
     h += '<button type="button" class="link-b" id="k-gbaru">+ Tambah golongan harga</button>' +
-      '<p class="hint">Harga setor cuma bisa diubah lewat tombol <b>Ubah harga</b>, dengan konfirmasi sudah disepakati dengan mitra. Kalau diturunin ke Rp 8.000, kreseknya otomatis ditanggung pusat.</p></div>';
+      '<p class="hint">Harga setor cuma bisa diubah lewat tombol <b>Ubah harga</b>, dengan konfirmasi sudah disepakati dengan mitra.</p></div>';
     return h;
   }
   function pilihUkuran(D, uk) { return D.harga.map(function (z) { return '<option value="' + esc(z[0]) + '"' + (z[0] === uk ? " selected" : "") + '>' + esc(z[0]) + ' (setor ' + rp(z[1]) + ')</option>'; }).join(""); }
@@ -3127,6 +3147,7 @@
     if (el("k-sk")) el("k-sk").onclick = function () { kirimKelola("kelolaKresek", { rows: tabel("data-r").filter(function (z) { return z[0] && z[1]; }) }, "Harga kresek disimpan"); };
   }
   function ikatAtas() {
+    ikatTanyaKresek();
     document.getElementById("keluar").onclick = function () {
       if (S.antre.length) { toast("Masih ada " + S.antre.length + " data belum terkirim. Tunggu sinyal dulu sebelum keluar."); return; }
       S.sesi = null; S.data = null; LP.data = null; tulis(K_SESI, null); tulis(K_HARI, null); tulis("lapak-laporan", null);
